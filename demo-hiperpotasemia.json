@@ -1,0 +1,455 @@
+{
+  "version": 1,
+  "titulo": "Caso de demostración: debilidad y palpitaciones en un paciente con insuficiencia cardiaca",
+  "materia": "Terapéutica Médica",
+  "introduccion": "Caso de demostración para conocer la plataforma. Un hombre con insuficiencia cardiaca y enfermedad renal crónica llega a urgencias por debilidad. Avanzarás por etapas: en cada una lees la información nueva y tomas decisiones diagnósticas y terapéuticas. Tu primera respuesta es la que cuenta.",
+  "objetivos": [
+    "Reconocer la hiperpotasemia con repercusión electrocardiográfica como urgencia.",
+    "Explicar cómo los fármacos que actúan en la nefrona distal reducen la secreción de potasio.",
+    "Priorizar el tratamiento según el tiempo de acción de cada medida.",
+    "Calcular y vigilar con seguridad la terapia con insulina y glucosa.",
+    "Planear el egreso sin perder el beneficio del bloqueo del sistema renina-angiotensina-aldosterona."
+  ],
+  "tiempo_min": 35,
+  "paciente": {
+    "descripcion": "Hombre de 68 años con diabetes tipo 2, hipertensión, insuficiencia cardiaca con FEVI de 35% y enfermedad renal crónica G4.",
+    "vitales": [
+      { "nombre": "TA", "valor": "112/68", "unidad": "mmHg" },
+      { "nombre": "FC", "valor": "52", "unidad": "lpm", "alerta": true },
+      { "nombre": "FR", "valor": "18", "unidad": "rpm" },
+      { "nombre": "Temp.", "valor": "36.6", "unidad": "°C" },
+      { "nombre": "SpO₂", "valor": "95", "unidad": "%" }
+    ],
+    "labs": [
+      { "nombre": "Creatinina basal", "valor": "2.2", "unidad": "mg/dL", "ref": "hace 3 meses" },
+      { "nombre": "TFGe basal", "valor": "27", "unidad": "mL/min/1.73 m²", "alerta": true }
+    ],
+    "medicamentos": [
+      "Enalapril 10 mg cada 12 h",
+      "Espironolactona 25 mg al día (desde hace 3 semanas)",
+      "Carvedilol 12.5 mg cada 12 h",
+      "Linagliptina 5 mg al día",
+      "Trimetoprim-sulfametoxazol 160/800 mg cada 12 h (desde hace 4 días, por cistitis)"
+    ]
+  },
+  "etapas": [
+    {
+      "id": "e1",
+      "tipo": "presentacion",
+      "titulo": "Llegada a urgencias",
+      "texto": "Un hombre de 68 años acude a urgencias por **debilidad generalizada de dos días** de evolución, de predominio en las piernas, y palpitaciones desde esta mañana. Niega dolor torácico, disnea nueva y fiebre.\n\nHace cuatro días un médico particular le indicó trimetoprim-sulfametoxazol por disuria. Hace tres semanas, en su consulta de cardiología, se agregó espironolactona.\n\nEstá alerta y orientado. La fuerza es 4/5 en las cuatro extremidades, con reflejos disminuidos. No hay edema ni estertores.",
+      "texto_libre": {
+        "tipo": "hipotesis",
+        "indicacion": "Con lo que sabes hasta ahora, escribe tu hipótesis diagnóstica principal y por qué."
+      },
+      "preguntas": [
+        {
+          "id": "p1",
+          "tipo": "unica",
+          "dominio": "diagnostico",
+          "puntos": 1,
+          "enunciado": "¿Cuál es la prioridad diagnóstica inmediata?",
+          "opciones": [
+            {
+              "id": "a",
+              "texto": "Electrocardiograma de 12 derivaciones en este momento.",
+              "valor": "optima",
+              "justificacion": "Debilidad, bradicardia y tres fármacos que retienen potasio en un paciente con ERC G4 obligan a pensar en hiperpotasemia. El ECG se obtiene en minutos y define si hay riesgo eléctrico que requiera tratamiento antes de tener el potasio sérico."
+            },
+            {
+              "id": "b",
+              "texto": "Gasometría venosa con electrolitos en el punto de atención.",
+              "valor": "aceptable",
+              "justificacion": "Da un potasio en pocos minutos y es razonable, pero no sustituye al ECG: la decisión de dar calcio depende de los cambios eléctricos, no solo de la cifra."
+            },
+            {
+              "id": "c",
+              "texto": "Troponina de alta sensibilidad, antes que cualquier otro estudio.",
+              "valor": "suboptima",
+              "justificacion": "No hay dolor torácico ni datos de síndrome coronario. Esperar la troponina retrasa el diagnóstico del trastorno que pone en riesgo su vida."
+            },
+            {
+              "id": "d",
+              "texto": "Tomografía simple de cráneo por la debilidad.",
+              "valor": "suboptima",
+              "justificacion": "La debilidad es simétrica, con reflejos disminuidos y sin focalización: el patrón sugiere una causa metabólica, no un evento vascular cerebral."
+            }
+          ],
+          "explicacion": "Ante un paciente con fármacos que retienen potasio, ERC y síntomas neuromusculares o arritmia, el ECG es el primer estudio porque identifica en minutos quién necesita estabilizar la membrana del miocardio."
+        }
+      ]
+    },
+    {
+      "id": "e2",
+      "tipo": "estudios",
+      "titulo": "Electrocardiograma y laboratorios",
+      "texto": "El ECG muestra ritmo sinusal a 52 lpm, PR de 220 ms, **QRS de 130 ms** y ondas T altas, estrechas y picudas en V2 a V4. El laboratorio reporta los siguientes resultados.",
+      "ficha": {
+        "labs": [
+          { "nombre": "Potasio", "valor": "7.2", "unidad": "mEq/L", "ref": "3.5–5.0", "alerta": true },
+          { "nombre": "Sodio", "valor": "134", "unidad": "mEq/L", "ref": "135–145" },
+          { "nombre": "Creatinina", "valor": "2.6", "unidad": "mg/dL", "ref": "0.7–1.2", "alerta": true },
+          { "nombre": "BUN", "valor": "48", "unidad": "mg/dL", "ref": "7–20", "alerta": true },
+          { "nombre": "Bicarbonato", "valor": "21", "unidad": "mEq/L", "ref": "22–28" },
+          { "nombre": "Glucosa", "valor": "168", "unidad": "mg/dL", "ref": "70–100", "alerta": true },
+          { "nombre": "QRS (ECG)", "valor": "130", "unidad": "ms", "ref": "< 110", "alerta": true }
+        ]
+      },
+      "preguntas": [
+        {
+          "id": "p2",
+          "tipo": "unica",
+          "dominio": "fisiopatologia",
+          "puntos": 1,
+          "enunciado": "Además del enalapril y la espironolactona, otro fármaco de su lista contribuye de manera importante a la hiperpotasemia. ¿Cuál y por qué mecanismo?",
+          "opciones": [
+            {
+              "id": "a",
+              "texto": "Trimetoprim: bloquea el canal epitelial de sodio (ENaC) de la célula principal del túbulo colector.",
+              "valor": "optima",
+              "justificacion": "El trimetoprim actúa como la amilorida: al bloquear ENaC disminuye la carga negativa de la luz tubular, que es la fuerza que impulsa la salida de potasio por ROMK. El efecto es mayor con dosis altas y con TFG baja."
+            },
+            {
+              "id": "b",
+              "texto": "Carvedilol: el bloqueo β2 dificulta la entrada de potasio a las células.",
+              "valor": "aceptable",
+              "justificacion": "Es un mecanismo real: los betabloqueadores no selectivos reducen la captación celular de potasio mediada por la Na/K-ATPasa. Pero su efecto es pequeño; el trimetoprim, iniciado hace cuatro días, explica mucho más el cambio reciente."
+            },
+            {
+              "id": "c",
+              "texto": "Sulfametoxazol: inhibe la síntesis de aldosterona en la corteza suprarrenal.",
+              "valor": "suboptima",
+              "justificacion": "El sulfametoxazol no tiene ese efecto. El componente que retiene potasio en la combinación es el trimetoprim."
+            },
+            {
+              "id": "d",
+              "texto": "Linagliptina: aumenta la reabsorción de potasio en el asa de Henle.",
+              "valor": "suboptima",
+              "justificacion": "Los inhibidores de DPP-4 no alteran el manejo renal del potasio; la linagliptina además no requiere ajuste por función renal."
+            }
+          ],
+          "explicacion": "La secreción de potasio en la nefrona distal depende de la aldosterona y de la reabsorción de sodio por ENaC. Este paciente tiene tres frenos sobre el mismo sistema: menos angiotensina II (enalapril), receptor mineralocorticoide bloqueado (espironolactona) y ENaC bloqueado (trimetoprim), sobre una masa de nefronas reducida.",
+          "referencia": "Perazella MA. Trimethoprim-induced hyperkalaemia. Drug Saf. 2000;22(3):227-36."
+        },
+        {
+          "id": "p3",
+          "tipo": "unica",
+          "dominio": "diagnostico",
+          "puntos": 1,
+          "enunciado": "¿Qué hallazgo del ECG indica mayor riesgo de arritmia grave en este paciente?",
+          "opciones": [
+            {
+              "id": "a",
+              "texto": "Las ondas T picudas en V2 a V4.",
+              "valor": "suboptima",
+              "justificacion": "Son el cambio más temprano y el más conocido, pero no el más grave del trazo."
+            },
+            {
+              "id": "b",
+              "texto": "El QRS de 130 ms.",
+              "valor": "optima",
+              "justificacion": "El ensanchamiento del QRS refleja enlentecimiento de la conducción intraventricular por despolarización del potencial de reposo. Es un paso hacia la onda sinusoidal y la fibrilación ventricular."
+            },
+            {
+              "id": "c",
+              "texto": "La bradicardia sinusal de 52 lpm.",
+              "valor": "suboptima",
+              "justificacion": "Es relevante, pero también la favorece el carvedilol. El QRS ancho indica un riesgo mayor."
+            },
+            {
+              "id": "d",
+              "texto": "El PR de 220 ms.",
+              "valor": "suboptima",
+              "justificacion": "La prolongación del PR es un cambio intermedio; el QRS ancho es más avanzado."
+            }
+          ],
+          "explicacion": "La secuencia típica de cambios es: T picudas, prolongación del PR con aplanamiento de la P, ensanchamiento del QRS y patrón sinusoidal. La correlación con la cifra de potasio es variable, por eso el ECG guía la urgencia."
+        }
+      ]
+    },
+    {
+      "id": "e3",
+      "tipo": "terapeutica",
+      "titulo": "Tratamiento inmediato",
+      "texto": "Se coloca monitor cardiaco. La TA es de 108/64 mmHg y la FC de 50 lpm. Tienes una vía venosa periférica permeable.",
+      "texto_libre": {
+        "tipo": "plan",
+        "indicacion": "Antes de ver las opciones, escribe en una o dos líneas tu plan para los próximos 30 minutos."
+      },
+      "preguntas": [
+        {
+          "id": "p4",
+          "tipo": "priorizacion",
+          "dominio": "terapeutica",
+          "puntos": 2,
+          "enunciado": "Ordena las intervenciones de la primera a la última.",
+          "elementos": [
+            {
+              "id": "calcio",
+              "texto": "Gluconato de calcio al 10% IV",
+              "justificacion": "Estabiliza la membrana del miocardio en 1 a 3 minutos. No baja el potasio, pero protege mientras actúan las demás medidas. Con QRS ancho va primero."
+            },
+            {
+              "id": "insulina",
+              "texto": "Insulina rápida IV con glucosa",
+              "justificacion": "Activa la Na/K-ATPasa y desplaza potasio al interior de la célula en 15 a 30 minutos. Es la medida de redistribución más confiable."
+            },
+            {
+              "id": "salbutamol",
+              "texto": "Salbutamol nebulizado",
+              "justificacion": "Complementa a la insulina por vía β2. No la sustituye: una proporción importante de pacientes responde poco, y en este paciente el carvedilol puede atenuar su efecto."
+            },
+            {
+              "id": "quelante",
+              "texto": "Quelante de potasio por vía oral",
+              "justificacion": "Elimina potasio del organismo (ciclosilicato de sodio y zirconio o patirómero), pero tarda horas. Por eso va después de las medidas de redistribución."
+            },
+            {
+              "id": "control",
+              "texto": "Potasio de control a la hora y glucosa capilar cada hora",
+              "justificacion": "Confirma la respuesta y detecta a tiempo la hipoglucemia, más probable con ERC porque la insulina se depura más lento."
+            }
+          ],
+          "explicacion": "El orden sigue el tiempo de acción: primero proteger el corazón, luego redistribuir el potasio, después eliminarlo, y vigilar durante todo el proceso."
+        },
+        {
+          "id": "p5",
+          "tipo": "dosis",
+          "dominio": "terapeutica",
+          "puntos": 1,
+          "enunciado": "Indicas 10 U de insulina rápida IV con 25 g de glucosa. En el carro rojo solo hay solución glucosada al 50%. ¿Cuántos mililitros administras?",
+          "dosis": {
+            "correcta": 50,
+            "unidad": "mL",
+            "tolerancia": 0,
+            "danino_menor": 25,
+            "calculo": "La glucosa al 50% contiene 50 g por cada 100 mL, es decir, 0.5 g por mL.\n\n25 g ÷ 0.5 g/mL = **50 mL**.\n\nCon menos glucosa aumenta el riesgo de hipoglucemia, que en un paciente con ERC G4 es mayor porque la insulina se depura más lento.",
+            "consecuencia": {
+              "titulo": "A los 90 minutos",
+              "texto": "La glucosa capilar es de 48 mg/dL. El paciente está diaforético y confuso, y requiere un bolo adicional de glucosa."
+            }
+          },
+          "explicacion": "Revisa siempre la concentración de la presentación disponible antes de convertir gramos a mililitros."
+        }
+      ]
+    },
+    {
+      "id": "e4",
+      "tipo": "terapeutica",
+      "titulo": "Indicaciones de ingreso",
+      "texto": "A los 60 minutos el potasio es de 6.1 mEq/L y el QRS mide 100 ms. El paciente refiere menos debilidad y algo de dolor muscular en las piernas. Ingresa a Medicina Interna.",
+      "ficha": {
+        "labs": [
+          { "nombre": "Potasio", "valor": "6.1", "unidad": "mEq/L", "ref": "3.5–5.0", "alerta": true },
+          { "nombre": "QRS (ECG)", "valor": "100", "unidad": "ms", "ref": "< 110" },
+          { "nombre": "Glucosa", "valor": "122", "unidad": "mg/dL", "ref": "70–100" }
+        ]
+      },
+      "preguntas": [
+        {
+          "id": "p6",
+          "tipo": "indicaciones",
+          "dominio": "terapeutica",
+          "puntos": 2,
+          "enunciado": "Marca todas las indicaciones que escribirías hoy en su hoja.",
+          "penalizacion_innecesaria": 0.25,
+          "opciones": [
+            {
+              "id": "a",
+              "texto": "Suspender trimetoprim-sulfametoxazol y tratar la cistitis con un antibiótico que no eleve el potasio.",
+              "valor": "indicada",
+              "justificacion": "Retira uno de los tres fármacos causales. Al elegir la alternativa recuerda la función renal: la nitrofurantoína se evita con TFG menor de 30."
+            },
+            {
+              "id": "b",
+              "texto": "Suspender la espironolactona.",
+              "valor": "indicada",
+              "justificacion": "Con potasio mayor de 6 mEq/L se suspende el antagonista mineralocorticoide; su reinicio se valora más adelante."
+            },
+            {
+              "id": "c",
+              "texto": "Suspender temporalmente el enalapril y reevaluar su reinicio cuando el potasio se normalice.",
+              "valor": "indicada",
+              "justificacion": "Es una suspensión temporal: en insuficiencia cardiaca con FEVI reducida y en ERC el bloqueo del sistema renina-angiotensina tiene beneficio pronóstico."
+            },
+            {
+              "id": "d",
+              "texto": "Monitor cardiaco continuo.",
+              "valor": "indicada",
+              "justificacion": "El potasio sigue elevado y el efecto de la insulina es transitorio: puede haber rebote en las siguientes horas."
+            },
+            {
+              "id": "e",
+              "texto": "Bicarbonato de sodio IV.",
+              "valor": "innecesaria",
+              "justificacion": "Sin acidosis metabólica significativa (bicarbonato de 21 mEq/L) su efecto sobre el potasio es mínimo, y aporta sodio y volumen a un paciente con insuficiencia cardiaca."
+            },
+            {
+              "id": "f",
+              "texto": "Omeprazol IV.",
+              "valor": "innecesaria",
+              "justificacion": "No hay indicación de protección gástrica en este paciente."
+            },
+            {
+              "id": "g",
+              "texto": "Diclofenaco 75 mg IM para el dolor muscular.",
+              "valor": "danina",
+              "justificacion": "Los AINE reducen la síntesis de prostaglandinas renales, la liberación de renina y la TFG: empeoran la hiperpotasemia y la función renal.",
+              "consecuencia": {
+                "titulo": "Al día siguiente",
+                "texto": "La creatinina subió de 2.6 a 3.2 mg/dL y el potasio volvió a 6.6 mEq/L. Se suspende el diclofenaco."
+              }
+            },
+            {
+              "id": "h",
+              "texto": "Agregar cloruro de potasio a la solución de mantenimiento.",
+              "valor": "danina",
+              "justificacion": "Aportar potasio a un paciente con hiperpotasemia en tratamiento es un error de prescripción grave.",
+              "consecuencia": {
+                "titulo": "Seis horas después",
+                "texto": "El potasio subió a 7.0 mEq/L y reaparecieron las ondas T picudas. Se repite el gluconato de calcio."
+              }
+            }
+          ],
+          "explicacion": "La hoja de indicaciones debe retirar las causas, vigilar el rebote y evitar lo que empeora el problema. Indicar de más también tiene costo: cada fármaco innecesario es una oportunidad de interacción o error."
+        }
+      ]
+    },
+    {
+      "id": "e5",
+      "tipo": "evolucion",
+      "titulo": "Cuatro horas después",
+      "texto": "Se suspendieron el trimetoprim-sulfametoxazol, la espironolactona y el enalapril, y se indicó fosfomicina en dosis única. A las cuatro horas de la insulina, el potasio es de 5.6 mEq/L. La glucosa capilar va en descenso.",
+      "ficha": {
+        "labs": [
+          { "nombre": "Potasio", "valor": "5.6", "unidad": "mEq/L", "ref": "3.5–5.0", "alerta": true },
+          { "nombre": "Glucosa", "valor": "74", "unidad": "mg/dL", "ref": "70–100" }
+        ],
+        "medicamentos": [
+          "Carvedilol 12.5 mg cada 12 h",
+          "Linagliptina 5 mg al día",
+          "Fosfomicina 3 g VO, dosis única",
+          "Ciclosilicato de sodio y zirconio 10 g VO cada 8 h"
+        ]
+      },
+      "preguntas": [
+        {
+          "id": "p7",
+          "tipo": "monitoreo",
+          "dominio": "seguimiento",
+          "puntos": 1,
+          "enunciado": "¿Qué corresponde hacer ahora?",
+          "opciones": [
+            {
+              "id": "a",
+              "texto": "Continuar glucosa capilar cada hora hasta completar al menos 6 horas desde la insulina, iniciar glucosa al 10% en infusión si sigue bajando, y repetir el potasio a las 6 horas.",
+              "valor": "optima",
+              "justificacion": "La glucosa cayó de 168 a 74 mg/dL y en ERC el efecto de la insulina se prolonga. La vigilancia y la infusión de glucosa previenen la hipoglucemia; el potasio de control detecta el rebote."
+            },
+            {
+              "id": "b",
+              "texto": "Repetir la insulina rápida con glucosa para llevar el potasio por debajo de 5 mEq/L.",
+              "valor": "danina",
+              "justificacion": "Con 5.6 mEq/L, sin cambios en el ECG y con la glucosa en descenso, una segunda dosis no está indicada y expone a hipoglucemia grave.",
+              "consecuencia": {
+                "titulo": "Una hora después",
+                "texto": "La glucosa capilar es de 41 mg/dL y el paciente está confuso. Requiere glucosa al 50% IV."
+              }
+            },
+            {
+              "id": "c",
+              "texto": "Suspender la vigilancia de glucosa: el efecto de la insulina ya terminó.",
+              "valor": "suboptima",
+              "justificacion": "En ERC la hipoglucemia puede aparecer hasta 6 horas o más después de la insulina; la glucosa va en descenso."
+            },
+            {
+              "id": "d",
+              "texto": "Repetir solo el potasio mañana por la mañana.",
+              "valor": "suboptima",
+              "justificacion": "Omite la vigilancia de glucosa y tarda demasiado en detectar un rebote de potasio."
+            }
+          ],
+          "explicacion": "Tratar la hiperpotasemia con insulina implica dos vigilancias: la glucosa, por el riesgo de hipoglucemia, y el potasio, porque la redistribución es transitoria."
+        }
+      ]
+    },
+    {
+      "id": "e6",
+      "tipo": "desenlace",
+      "titulo": "Plan de egreso",
+      "texto": "Al tercer día el potasio es de 4.9 mEq/L y la creatinina regresó a 2.3 mg/dL. El paciente no tiene síntomas y se prepara su egreso. Su cardiólogo pregunta qué hacer con el bloqueo del sistema renina-angiotensina-aldosterona.",
+      "ficha": {
+        "vitales": [
+          { "nombre": "FC", "valor": "64", "unidad": "lpm" },
+          { "nombre": "TA", "valor": "124/72", "unidad": "mmHg" }
+        ],
+        "labs": [
+          { "nombre": "Potasio", "valor": "4.9", "unidad": "mEq/L", "ref": "3.5–5.0" },
+          { "nombre": "Creatinina", "valor": "2.3", "unidad": "mg/dL", "ref": "0.7–1.2", "alerta": true }
+        ]
+      },
+      "preguntas": [
+        {
+          "id": "p8",
+          "tipo": "unica",
+          "dominio": "terapeutica",
+          "puntos": 1,
+          "enunciado": "¿Cuál es el mejor plan al egreso?",
+          "opciones": [
+            {
+              "id": "a",
+              "texto": "Reiniciar enalapril a dosis baja, con potasio y creatinina en una semana, y si el potasio vuelve a subir, agregar un quelante para mantener el bloqueo del sistema.",
+              "valor": "optima",
+              "justificacion": "Recupera el beneficio pronóstico cardiaco y renal con vigilancia. Los quelantes de potasio permiten mantener estos fármacos en pacientes con tendencia a la hiperpotasemia."
+            },
+            {
+              "id": "b",
+              "texto": "Suspender de forma definitiva el enalapril y la espironolactona.",
+              "valor": "suboptima",
+              "justificacion": "Evita la hiperpotasemia, pero priva al paciente de fármacos que reducen la mortalidad en insuficiencia cardiaca con FEVI reducida y la progresión de la ERC."
+            },
+            {
+              "id": "c",
+              "texto": "Reiniciar todo a las dosis previas, incluida la espironolactona, sin controles programados.",
+              "valor": "danina",
+              "justificacion": "Reproduce las condiciones que causaron el evento y no deja forma de detectarlo a tiempo.",
+              "consecuencia": {
+                "titulo": "Diez días después",
+                "texto": "Regresa a urgencias con potasio de 6.9 mEq/L y bradicardia de 44 lpm."
+              }
+            },
+            {
+              "id": "d",
+              "texto": "Cambiar el enalapril por losartán, porque los ARA II no elevan el potasio.",
+              "valor": "suboptima",
+              "justificacion": "Es un error frecuente: los ARA II también reducen la aldosterona y elevan el potasio en grado similar."
+            }
+          ],
+          "explicacion": "El objetivo no es evitar la hiperpotasemia a cualquier costo, sino mantener los fármacos que cambian el pronóstico con una vigilancia que permita detectarla a tiempo."
+        }
+      ]
+    }
+  ],
+  "cierre": {
+    "diagnostico": "Hiperpotasemia grave (7.2 mEq/L) con cambios electrocardiográficos, por la suma de enalapril, espironolactona y trimetoprim en un paciente con ERC G4, con lesión renal aguda leve agregada.",
+    "fisiopatologia": "La secreción de potasio en la nefrona distal depende de que la célula principal reabsorba sodio por ENaC; esa reabsorción deja la luz tubular con carga negativa, que impulsa la salida de potasio por los canales ROMK. La aldosterona aumenta ENaC y la Na/K-ATPasa.\n\nEn este paciente se sumaron tres frenos sobre el mismo mecanismo: el enalapril reduce la angiotensina II y con ella la aldosterona, la espironolactona bloquea el receptor mineralocorticoide y el trimetoprim bloquea ENaC. La ERC G4 reduce además la masa de nefronas capaces de compensar.\n\nEn el corazón, el exceso de potasio extracelular despolariza el potencial de reposo, inactiva parte de los canales de sodio y enlentece la conducción: por eso aparecen las T picudas, el PR largo y el QRS ancho.",
+    "plan": "Gluconato de calcio IV para estabilizar la membrana; insulina rápida con glucosa (calculando el volumen según la presentación) y salbutamol como complemento para redistribuir; quelante de potasio para eliminarlo; retiro de los tres fármacos causales y del antibiótico por uno sin efecto sobre el potasio; vigilancia de glucosa por al menos 6 horas y de potasio por el rebote. Al egreso, reinicio escalonado del bloqueo del sistema renina-angiotensina con controles cercanos y quelante si es necesario.",
+    "puntos_diagnosticos": [
+      "En un paciente con fármacos que retienen potasio y ERC, la debilidad o la bradicardia obligan a pedir un ECG de inmediato.",
+      "El QRS ancho es un signo de mayor riesgo que las T picudas.",
+      "El trimetoprim eleva el potasio por un mecanismo parecido al de la amilorida; revisa siempre la lista completa de fármacos."
+    ],
+    "puntos_terapeuticos": [
+      "El orden del tratamiento sigue el tiempo de acción: proteger, redistribuir, eliminar y vigilar.",
+      "Convierte gramos a mililitros según la presentación disponible; en ERC la hipoglucemia por insulina es más frecuente y más tardía.",
+      "Evita indicar de más: bicarbonato sin acidosis y AINE empeoran la situación de este paciente.",
+      "Suspender el bloqueo del sistema renina-angiotensina de forma definitiva tiene un costo pronóstico; los quelantes ayudan a mantenerlo."
+    ],
+    "referencias": [
+      "KDIGO 2024 Clinical Practice Guideline for the Evaluation and Management of Chronic Kidney Disease. Kidney Int. 2024;105(4S):S117-S314.",
+      "UK Kidney Association. Clinical Practice Guideline: Treatment of Acute Hyperkalaemia in Adults.",
+      "Palmer BF, Clegg DJ. Physiology and pathophysiology of potassium homeostasis. Adv Physiol Educ. 2016;40(4):480-90.",
+      "Perazella MA. Trimethoprim-induced hyperkalaemia: clinical data, mechanism, prevention and management. Drug Saf. 2000;22(3):227-36."
+    ]
+  }
+}
