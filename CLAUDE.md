@@ -1,0 +1,89 @@
+# Casos Clínicos Interactivos
+
+Plataforma de casos clínicos interactivos, estilo NEJM Interactive Medical Cases, para la Academia de Fisiopatología del CUCS (Universidad de Guadalajara). El responsable es el Dr. Jonathan García, médico internista y docente; no es programador. Explícale los cambios en español claro y, cuando haya que tocar Supabase o Vercel, guíalo paso a paso por la interfaz web.
+
+## Arquitectura
+
+- Sitio estático sin paso de compilación: HTML, CSS y JavaScript sin frameworks. Se publica en Vercel tal cual (Framework Preset: Other).
+- Supabase como base de datos (PostgreSQL), autenticación del docente (correo y contraseña) y almacenamiento de imágenes (bucket público `imagenes-casos`).
+- `supabase-js` 2.45.4 se carga desde jsDelivr con versión fija. No cambies a `@latest`.
+- Toda la interfaz está en español de México, con tuteo para el alumno.
+
+| Archivo | Contenido |
+|---|---|
+| `supabase.sql` | Esquema completo, RLS, funciones y bucket. Idempotente: se puede volver a ejecutar sin perder datos |
+| `common.js` | Conexión, utilidades, etiquetas, generación de la reflexión y la clase `Reproductor`, que pinta el caso para el alumno, la vista previa y la revisión del docente |
+| `alumno.js` + `index.html` | Entrada con clave de grupo, código y PIN; lista de casos; reproductor |
+| `panel.js` + `panel.html` | Panel docente: casos, editor por etapas, grupos, resultados, retroalimentación, CSV |
+| `styles.css` | Estilos compartidos, con modo oscuro por `prefers-color-scheme` |
+| `config.js` | URL y clave pública de Supabase. Nunca pongas aquí la clave `service_role` |
+| `casos/*.json` | Casos listos para importar desde el panel |
+
+## Reglas de diseño que no se deben romper
+
+1. **La calificación vive solo en SQL.** `cc_calificar` califica una respuesta y `cc_vista` arma lo que el alumno puede ver. La vista previa del panel llama a esas mismas funciones vía RPC. No dupliques la lógica de calificación en JavaScript.
+2. **El alumno nunca recibe claves de respuesta antes de contestar.** `cc_sanear` quita `valor`, `justificacion`, `consecuencia`, el orden correcto de la priorización y los datos de la dosis. Cualquier campo nuevo con información de la respuesta debe quitarse también ahí.
+3. **Los alumnos no tienen cuenta.** Solo usan las funciones `SECURITY DEFINER` de la sección 5 de `supabase.sql`, con un `token` que reciben de `cc_entrar`. El rol `anon` no tiene acceso a ninguna tabla. Las tablas solo se leen con RLS para quien esté en `docentes` (`es_docente()`).
+4. **La primera respuesta es definitiva.** `respuestas` tiene `unique (intento_id, pregunta_id)`.
+5. **Cada intento guarda una copia del caso** (`intentos.contenido`) al empezar. Editar un caso no afecta a quien ya inició.
+6. Un caso avanza siempre por el camino correcto. Una opción equivocada puede mostrar una `consecuencia`, pero después el caso continúa igual para todos, para que los resultados sean comparables.
+7. Al cambiar `supabase.sql`, mantenlo idempotente (`create or replace`, `if not exists`, `drop policy if exists`) y recuerda los `grant execute` explícitos al final: la sección 7 revoca todo por defecto.
+
+## Formato de un caso (`casos.contenido`)
+
+```json
+{
+  "version": 1,
+  "titulo": "…", "materia": "Terapéutica Médica", "introduccion": "…",
+  "objetivos": ["…"], "tiempo_min": 35,
+  "paciente": {
+    "descripcion": "…",
+    "vitales": [{ "nombre": "FC", "valor": "52", "unidad": "lpm", "alerta": true }],
+    "labs": [{ "nombre": "Potasio", "valor": "7.2", "unidad": "mEq/L", "ref": "3.5–5.0", "alerta": true }],
+    "medicamentos": ["Enalapril 10 mg cada 12 h"]
+  },
+  "etapas": [{
+    "id": "e1",
+    "tipo": "presentacion | historia | exploracion | estudios | diagnostico | terapeutica | evolucion | desenlace",
+    "titulo": "…", "texto": "Párrafos separados por línea en blanco; **negritas**; líneas con guion = lista",
+    "imagenes": [{ "url": "https://…", "pie": "…" }],
+    "ficha": { "vitales": [], "labs": [], "medicamentos": ["opcional: reemplaza la lista completa"] },
+    "texto_libre": { "tipo": "hipotesis | plan", "indicacion": "…" },
+    "preguntas": [ … ]
+  }],
+  "cierre": {
+    "diagnostico": "…", "fisiopatologia": "…", "plan": "…",
+    "puntos_diagnosticos": [], "puntos_terapeuticos": [], "referencias": []
+  }
+}
+```
+
+En `ficha`, una fila con el mismo `nombre` que una existente la reemplaza; si no existe, se agrega.
+
+Campos comunes de cada pregunta: `id`, `tipo`, `dominio` (`diagnostico | fisiopatologia | terapeutica | seguimiento`), `puntos` (peso, por defecto 1), `enunciado`, `explicacion`, `referencia`. Según el tipo:
+
+| `tipo` | Campos propios | Calificación |
+|---|---|---|
+| `unica`, `monitoreo` | `opciones[{id, texto, valor: optima/aceptable/suboptima/danina, justificacion, referencia, consecuencia?}]`, `credito_aceptable` (0.5) | 1, crédito, 0, 0 + alerta |
+| `indicaciones` | `opciones[{… valor: indicada/innecesaria/danina}]`, `penalizacion_innecesaria` (0.25) | (indicadas marcadas − dañinas − pen × innecesarias) / total de indicadas, acotado a 0–1 |
+| `priorizacion` | `elementos[{id, texto, justificacion}]` en el orden correcto | proporción en su lugar |
+| `dosis` | `dosis{correcta, unidad, tolerancia, danino_menor, danino_mayor, calculo, consecuencia?}` | 1 si está dentro de la tolerancia; alerta si cruza un límite |
+
+`consecuencia` tiene la forma `{ "titulo": "Al día siguiente", "texto": "…" }`. Los `id` deben ser únicos dentro del caso (etapas y preguntas).
+
+## Funciones RPC
+
+- Alumno (`anon`): `cc_entrar`, `cc_mis_casos`, `cc_estado`, `cc_texto`, `cc_responder`, `cc_reflexion`.
+- Docente (`authenticated` + `es_docente()`): `cc_resultados`, `cc_estadisticas`, `cc_detalle`, y para la vista previa `cc_vista` y `cc_calificar`.
+- Internas, sin permiso externo: `cc_vista_intento`, `cc_distribucion`, `cc_actualizar_intento`, `cc_alumno`, entre otras.
+
+## Pruebas
+
+No hay pruebas dentro del repositorio. Para probar cambios en SQL, usa un PostgreSQL local con los roles `anon`, `authenticated` y `authenticator`, el esquema `extensions` con `pgcrypto`, y stubs mínimos de `auth.jwt()` y `storage.buckets` / `storage.objects`. Ejecuta `supabase.sql` dos veces para confirmar que es idempotente. Para la interfaz, PostgREST con un JWT de rol `anon` como clave pública, más un pequeño servidor que imite `/auth/v1/token` y `/storage/v1/object`.
+
+Antes de entregar un cambio, recorre al menos: inicio de sesión del docente, vista previa de un caso, alumno que responde los cinco tipos de pregunta, reflexión, respuesta del docente y vista en un ancho de 390 px.
+
+## Pendientes conocidos
+
+- Proponer con IA un borrador de retroalimentación para cada reflexión, que el docente revise antes de enviarlo. Requiere una clave de la API de Anthropic, que se usaría desde una función del servidor (Supabase Edge Function), nunca desde el navegador.
+- Las referencias del caso de demostración deben verificarse.
