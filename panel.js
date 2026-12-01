@@ -427,6 +427,7 @@
       ${lineas('Puntos clave diagnósticos', 'cierre.puntos_diagnosticos')}
       ${lineas('Puntos clave terapéuticos', 'cierre.puntos_terapeuticos')}
       ${lineas('Referencias', 'cierre.referencias', 'Una por línea.')}
+      ${lineas('Preguntas de reflexión del caso', 'cierre.reflexion', 'Una pregunta por línea. Si escribes preguntas aquí, al final el alumno contesta solo estas. Si lo dejas vacío, la plataforma arma las preguntas a partir de sus errores.', 6)}
       </section>`;
   }
   function formRevision() {
@@ -490,7 +491,7 @@
         ? { indicada: 'Indicada', innecesaria: 'Innecesaria', danina: 'Dañina' }
         : { optima: 'Óptima', aceptable: 'Aceptable', suboptima: 'Subóptima', danina: 'Dañina' };
       const ops = arr(p.opciones);
-      cuerpo += `<p style="font-weight:600;margin:6px 0 8px">Opciones</p>` + ops.map((o, k) => {
+      cuerpo += `<p style="font-weight:600;margin:6px 0 2px">Opciones</p><p class="ayuda" style="margin:0 0 8px">Escríbelas en el orden que prefieras: el alumno las verá mezcladas.</p>` + ops.map((o, k) => {
         const Q = `${P}.opciones.${k}`;
         return `<div class="ed-op"><div class="ed-op-cab"><b>${letra(k)}</b>${`<select data-p="${Q}.valor" aria-label="Valor de la opción">${Object.entries(valores).map(([vk, vt]) => `<option value="${vk}" ${o.valor === vk ? 'selected' : ''}>${vt}</option>`).join('')}</select>`}
           <span class="espacio"></span>${botonesMover(`${P}.opciones`, k, ops.length, 'opción')}

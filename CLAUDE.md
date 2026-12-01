@@ -28,6 +28,7 @@ Plataforma de casos clínicos interactivos, estilo NEJM Interactive Medical Case
 5. **Cada intento guarda una copia del caso** (`intentos.contenido`) al empezar. Editar un caso no afecta a quien ya inició.
 6. Un caso avanza siempre por el camino correcto. Una opción equivocada puede mostrar una `consecuencia`, pero después el caso continúa igual para todos, para que los resultados sean comparables.
 7. Al cambiar `supabase.sql`, mantenlo idempotente (`create or replace`, `if not exists`, `drop policy if exists`) y recuerda los `grant execute` explícitos al final: la sección 7 revoca todo por defecto.
+8. **El orden de las opciones se mezcla en SQL.** `cc_mezclar(pregunta, titulo_del_caso)` ordena las opciones de `unica`, `monitoreo` e `indicaciones` por `md5(titulo|id_pregunta|id_opcion)`. `cc_vista` la aplica antes y después de contestar y `cc_estadisticas` también, para que el alumno, la vista previa y las estadísticas vean el mismo orden (y la misma letra). El editor conserva el orden del autor. La priorización se mezcla aparte en `cc_sanear`.
 
 ## Formato de un caso (`casos.contenido`)
 
@@ -53,10 +54,13 @@ Plataforma de casos clínicos interactivos, estilo NEJM Interactive Medical Case
   }],
   "cierre": {
     "diagnostico": "…", "fisiopatologia": "…", "plan": "…",
-    "puntos_diagnosticos": [], "puntos_terapeuticos": [], "referencias": []
+    "puntos_diagnosticos": [], "puntos_terapeuticos": [], "referencias": [],
+    "reflexion": ["opcional: preguntas de reflexión propias del caso"]
   }
 }
 ```
+
+Si `cierre.reflexion` tiene preguntas, `construirReflexion` (en `common.js`) usa solo esas al final del caso, en lugar de las preguntas automáticas que se arman a partir de los errores. En ese caso no se pide el tipo de error, así que el resumen "errores que reconocen" de Resultados queda vacío para ese caso. Como va dentro de `cierre`, `cc_vista` solo lo entrega al terminar el caso.
 
 En `ficha`, una fila con el mismo `nombre` que una existente la reemplaza; si no existe, se agrega.
 
@@ -82,6 +86,13 @@ Campos comunes de cada pregunta: `id`, `tipo`, `dominio` (`diagnostico | fisiopa
 No hay pruebas dentro del repositorio. Para probar cambios en SQL, usa un PostgreSQL local con los roles `anon`, `authenticated` y `authenticator`, el esquema `extensions` con `pgcrypto`, y stubs mínimos de `auth.jwt()` y `storage.buckets` / `storage.objects`. Ejecuta `supabase.sql` dos veces para confirmar que es idempotente. Para la interfaz, PostgREST con un JWT de rol `anon` como clave pública, más un pequeño servidor que imite `/auth/v1/token` y `/storage/v1/object`.
 
 Antes de entregar un cambio, recorre al menos: inicio de sesión del docente, vista previa de un caso, alumno que responde los cinco tipos de pregunta, reflexión, respuesta del docente y vista en un ancho de 390 px.
+
+## Publicación
+
+- En producción desde noviembre de 2026: alumnos en https://casos-clinicos-cucs.vercel.app/ y panel en `/panel.html`.
+- Supabase: proyecto `pepiflwnfqreoucklhjn`, con clave pública de tipo `sb_publishable_`. `supabase.sql` ya se ejecutó allí.
+- GitHub → Vercel: cada cambio que se sube al repositorio `casos-clinicos` se publica solo. El docente sube los archivos desde la web de GitHub. Las carpetas (como `casos/`) se arrastran con Chrome.
+- Los cambios a `supabase.sql` se aplican pegando el archivo completo en el SQL Editor de Supabase. El aviso "destructive operations" es esperado por los `drop policy if exists` y el `revoke`.
 
 ## Pendientes conocidos
 

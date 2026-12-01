@@ -126,6 +126,9 @@
         items.push({ p, e, r, prompt: promptDe(p, e, r) });
       });
     });
+    // Si el caso trae sus propias preguntas de reflexión (cierre.reflexion), se usan solo esas
+    const propias = arr((v.cierre || {}).reflexion).map((s) => String(s == null ? '' : s).trim()).filter(Boolean);
+    if (propias.length) return { items: [], textos, generales: propias };
     items.sort((a, b) => (b.r.danina ? 1 : 0) - (a.r.danina ? 1 : 0) ||
       (esTerapia(b.p) ? 1 : 0) - (esTerapia(a.p) ? 1 : 0) || (a.r.puntaje || 0) - (b.r.puntaje || 0));
     const generales = [];

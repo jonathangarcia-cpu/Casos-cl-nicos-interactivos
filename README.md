@@ -94,6 +94,10 @@ Las dos direcciones que usará son:
 
 **Etapas.** Cada etapa tiene un tipo (presentación, estudios, decisión terapéutica, evolución, etc.), un texto, imágenes opcionales y resultados que actualizan la ficha del paciente. Puede pedir que el alumno escriba su hipótesis o su plan **antes** de ver las opciones. Una etapa sin preguntas se muestra junto con la siguiente.
 
+**Preguntas de reflexión.** En el cierre del caso puede escribir sus propias preguntas de reflexión, una por línea. Si las escribe, el alumno contesta solo esas al terminar. Si deja el campo vacío, la plataforma arma las preguntas a partir de los errores de cada alumno.
+
+**Orden de las opciones.** La plataforma mezcla las opciones de cada pregunta para que la respuesta correcta no quede siempre en el mismo lugar. Puede escribirlas en el orden que quiera; el alumno, la vista previa y las estadísticas muestran el mismo orden mezclado.
+
 **Tipos de pregunta.**
 
 - *Una sola mejor respuesta*: cada opción se clasifica como óptima, aceptable, subóptima o dañina.
