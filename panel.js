@@ -764,7 +764,28 @@
     const errores = Object.entries(est.errores || {}).sort((a, b) => b[1] - a[1]);
     const maxE = errores.length ? errores[0][1] : 1;
 
-    return `<div class="resumen-grupo">
+    // Comparación entre grupos: solo con "Todos los grupos" y si hay más de uno
+    const porGrupo = [];
+    if (multi) datos.forEach((d) => {
+      let g = porGrupo.find((x) => x.id === d.grupo_id);
+      if (!g) porGrupo.push(g = { id: d.grupo_id, nombre: d.grupo, filas: [] });
+      g.filas.push(d);
+    });
+    const comparacion = porGrupo.length < 2 ? '' : `<div class="seccion" style="margin-top:0"><h2>Comparación por grupo</h2>
+      <div class="tabla-envoltura" style="max-width:none"><table class="tabla-panel"><thead><tr><th>Grupo</th><th>Alumnos</th><th>Iniciaron</th><th>Terminaron</th><th>Promedio</th>${doms.map((d) => `<th>${DOMINIOS[d]}</th>`).join('')}<th>Con dañinas</th><th>Reflexiones por responder</th></tr></thead><tbody>
+      ${porGrupo.map((g) => {
+        const gi = g.filas.filter((d) => d.intento_id);
+        const gt = g.filas.filter((d) => d.terminado);
+        const media = (vals) => (vals.length ? vals.reduce((s, x) => s + x, 0) / vals.length : null);
+        const gp = media(gt.map((d) => Number(d.calificacion.puntaje || 0)));
+        const gd = gi.filter((d) => d.calificacion && d.calificacion.daninas > 0).length;
+        return `<tr class="clic" data-res-grupo="${g.id}" tabindex="0"><td><strong>${esc(g.nombre)}</strong></td><td class="num">${g.filas.length}</td><td class="num">${gi.length}</td><td class="num">${gt.length}</td><td class="num">${gp == null ? '—' : num(gp)}</td>
+          ${doms.map((k) => { const m = media(gt.filter((d) => d.calificacion.por_dominio && d.calificacion.por_dominio[k]).map((d) => Number(d.calificacion.por_dominio[k].porcentaje))); return `<td class="num">${m == null ? '—' : num(m, 0) + '%'}</td>`; }).join('')}
+          <td class="num">${gd ? `<span class="alerta-texto">${gd}</span>` : '0'}</td><td class="num">${g.filas.filter((d) => d.reflexion && !d.retro).length}</td></tr>`;
+      }).join('')}</tbody></table></div>
+      <p class="ayuda" style="margin-top:8px">Promedio y porcentajes por área, solo de quienes terminaron. Selecciona un grupo para ver únicamente sus alumnos y sus estadísticas por pregunta.</p></div>`;
+
+    return `${comparacion}<div class="resumen-grupo">
         <div><b>${datos.length}</b><span>alumnos registrados</span></div>
         <div><b>${ini.length}</b><span>iniciaron</span></div>
         <div><b>${ter.length}</b><span>terminaron</span></div>
@@ -842,6 +863,12 @@
     if (sel && st.ed) { st.ed.sel = sel.dataset.sel; pintarForm(); window.scrollTo({ top: 0 }); return; }
     const fila = ev.target.closest('tr[data-grupo]');
     if (fila) { st.grupoId = fila.dataset.grupo; ir('grupo'); return; }
+    const filaRes = ev.target.closest('tr[data-res-grupo]');
+    if (filaRes) {
+      st.res.grupo = filaRes.dataset.resGrupo;
+      const s = document.getElementById('res-grupo'); if (s) s.value = st.res.grupo;
+      cargarResultados(); return;
+    }
     const filaInt = ev.target.closest('tr[data-intento]');
     if (filaInt) { abrirDetalle(filaInt.dataset.intento); return; }
     if (ev.target.closest('[data-ir-grupos]')) { ir('grupos'); return; }
@@ -957,7 +984,7 @@
   });
   app.addEventListener('keydown', (ev) => {
     if (ev.key !== 'Enter') return;
-    const tr = ev.target.closest('tr[data-grupo], tr[data-intento]');
+    const tr = ev.target.closest('tr[data-grupo], tr[data-intento], tr[data-res-grupo]');
     if (tr) tr.click();
   });
 
