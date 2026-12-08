@@ -18,6 +18,7 @@ Plataforma de casos clínicos interactivos, estilo NEJM Interactive Medical Case
 | `styles.css` | Estilos compartidos, con modo oscuro por `prefers-color-scheme` |
 | `config.js` | URL y clave pública de Supabase. Nunca pongas aquí la clave `service_role` |
 | `casos/*.json` | Casos listos para importar desde el panel |
+| `actualizaciones/*.sql` | Parches idempotentes para instalaciones anteriores; uno por cambio de esquema |
 
 ## Reglas de diseño que no se deben romper
 
@@ -26,9 +27,10 @@ Plataforma de casos clínicos interactivos, estilo NEJM Interactive Medical Case
 3. **Los alumnos no tienen cuenta.** Solo usan las funciones `SECURITY DEFINER` de la sección 5 de `supabase.sql`, con un `token` que reciben de `cc_entrar`. El rol `anon` no tiene acceso a ninguna tabla. Las tablas solo se leen con RLS para quien esté en `docentes` (`es_docente()`).
 4. **La primera respuesta es definitiva.** `respuestas` tiene `unique (intento_id, pregunta_id)`.
 5. **Cada intento guarda una copia del caso** (`intentos.contenido`) al empezar. Editar un caso no afecta a quien ya inició.
-6. Un caso avanza siempre por el camino correcto. Una opción equivocada puede mostrar una `consecuencia`, pero después el caso continúa igual para todos, para que los resultados sean comparables.
-7. Al cambiar `supabase.sql`, mantenlo idempotente (`create or replace`, `if not exists`, `drop policy if exists`) y recuerda los `grant execute` explícitos al final: la sección 7 revoca todo por defecto.
-8. **El orden de las opciones se mezcla en SQL.** `cc_mezclar(pregunta, titulo_del_caso)` ordena las opciones de `unica`, `monitoreo` e `indicaciones` por `md5(titulo|id_pregunta|id_opcion)`. `cc_vista` la aplica antes y después de contestar y `cc_estadisticas` también, para que el alumno, la vista previa y las estadísticas vean el mismo orden (y la misma letra). El editor conserva el orden del autor. La priorización se mezcla aparte en `cc_sanear`.
+6. **Un cambio de esquema se entrega dos veces**: dentro de `supabase.sql` y como parche nuevo en `actualizaciones/`, porque hay instalaciones en uso.
+7. Un caso avanza siempre por el camino correcto. Una opción equivocada puede mostrar una `consecuencia`, pero después el caso continúa igual para todos, para que los resultados sean comparables.
+8. Al cambiar `supabase.sql`, mantenlo idempotente (`create or replace`, `if not exists`, `drop policy if exists`) y recuerda los `grant execute` explícitos al final: la sección 7 revoca todo por defecto.
+9. **El orden de las opciones se mezcla en SQL.** `cc_mezclar(pregunta, titulo_del_caso)` ordena las opciones de `unica`, `monitoreo`, `indicaciones` y `estudios` por `md5(titulo|id_pregunta|id_opcion)`. `cc_vista` la aplica antes y después de contestar y `cc_estadisticas` también, para que el alumno, la vista previa y las estadísticas vean el mismo orden (y la misma letra). El editor conserva el orden del autor. La priorización se mezcla aparte en `cc_sanear`.
 
 ## Formato de un caso (`casos.contenido`)
 
@@ -37,6 +39,8 @@ Plataforma de casos clínicos interactivos, estilo NEJM Interactive Medical Case
   "version": 1,
   "titulo": "…", "materia": "Terapéutica Médica", "introduccion": "…",
   "objetivos": ["…"], "tiempo_min": 35,
+  "dominios": ["Transmisión sináptica", "…"],
+  "ajustes": { "confianza": true },
   "paciente": {
     "descripcion": "…",
     "vitales": [{ "nombre": "FC", "valor": "52", "unidad": "lpm", "alerta": true }],
@@ -49,27 +53,28 @@ Plataforma de casos clínicos interactivos, estilo NEJM Interactive Medical Case
     "titulo": "…", "texto": "Párrafos separados por línea en blanco; **negritas**; líneas con guion = lista",
     "imagenes": [{ "url": "https://…", "pie": "…" }],
     "ficha": { "vitales": [], "labs": [], "medicamentos": ["opcional: reemplaza la lista completa"] },
-    "texto_libre": { "tipo": "hipotesis | plan", "indicacion": "…" },
+    "texto_libre": { "tipo": "hipotesis | plan | prediccion | explicacion", "indicacion": "…" },
     "preguntas": [ … ]
   }],
   "cierre": {
-    "diagnostico": "…", "fisiopatologia": "…", "plan": "…",
-    "puntos_diagnosticos": [], "puntos_terapeuticos": [], "referencias": [],
-    "reflexion": ["opcional: preguntas de reflexión propias del caso"]
+    "diagnostico": "…", "fisiopatologia": "…", "plan": "…", "epilogo": "…",
+    "puntos_clave": [], "puntos_diagnosticos": [], "puntos_terapeuticos": [], "referencias": [],
+    "reflexion": ["preguntas propias del docente"], "reflexion_errores": false
   }
 }
 ```
 
-Si `cierre.reflexion` tiene preguntas, `construirReflexion` (en `common.js`) usa solo esas al final del caso, en lugar de las preguntas automáticas que se arman a partir de los errores. En ese caso no se pide el tipo de error, así que el resumen "errores que reconocen" de Resultados queda vacío para ese caso. Como va dentro de `cierre`, `cc_vista` solo lo entrega al terminar el caso.
-
 En `ficha`, una fila con el mismo `nombre` que una existente la reemplaza; si no existe, se agrega.
 
-Campos comunes de cada pregunta: `id`, `tipo`, `dominio` (`diagnostico | fisiopatologia | terapeutica | seguimiento`), `puntos` (peso, por defecto 1), `enunciado`, `explicacion`, `referencia`. Según el tipo:
+`dominios` define los niveles del desglose del puntaje; si falta, se usan los cuatro de clínica. `ajustes.confianza` pide al alumno declarar su seguridad antes de cada respuesta, que se guarda dentro de `respuestas.respuesta.confianza` y alimenta la tabla de calibración. `cierre.reflexion` sustituye las preguntas automáticas; con `reflexion_errores: false` no se agregan las preguntas sobre errores, y con `true` sí. Si `reflexion_errores` no viene, se agregan solo cuando el caso no trae preguntas propias (así se comportaban los casos anteriores al 7 de diciembre). Sin preguntas de error no se pide el tipo de error, y el resumen "errores que reconocen" de Resultados queda vacío para ese caso.
+
+Campos comunes de cada pregunta: `id`, `tipo`, `dominio` (uno de `dominios`, o `diagnostico | fisiopatologia | terapeutica | seguimiento`), `puntos` (peso, por defecto 1), `enunciado`, `explicacion`, `referencia`. Según el tipo:
 
 | `tipo` | Campos propios | Calificación |
 |---|---|---|
 | `unica`, `monitoreo` | `opciones[{id, texto, valor: optima/aceptable/suboptima/danina, justificacion, referencia, consecuencia?}]`, `credito_aceptable` (0.5) | 1, crédito, 0, 0 + alerta |
 | `indicaciones` | `opciones[{… valor: indicada/innecesaria/danina}]`, `penalizacion_innecesaria` (0.25) | (indicadas marcadas − dañinas − pen × innecesarias) / total de indicadas, acotado a 0–1 |
+| `estudios` | iguales a `indicaciones`; solo cambian las etiquetas que ve el usuario (oportuno / innecesario / riesgoso) | idéntica a `indicaciones` |
 | `priorizacion` | `elementos[{id, texto, justificacion}]` en el orden correcto | proporción en su lugar |
 | `dosis` | `dosis{correcta, unidad, tolerancia, danino_menor, danino_mayor, calculo, consecuencia?}` | 1 si está dentro de la tolerancia; alerta si cruza un límite |
 
@@ -91,7 +96,8 @@ Antes de entregar un cambio, recorre al menos: inicio de sesión del docente, vi
 
 - En producción desde noviembre de 2026: alumnos en https://casos-clinicos-cucs.vercel.app/ y panel en `/panel.html`.
 - Supabase: proyecto `pepiflwnfqreoucklhjn`, con clave pública de tipo `sb_publishable_`. `supabase.sql` ya se ejecutó allí.
-- GitHub → Vercel: cada cambio que se sube al repositorio `casos-clinicos` se publica solo. El docente sube los archivos desde la web de GitHub. Las carpetas (como `casos/`) se arrastran con Chrome.
+- GitHub → Vercel: Vercel publica desde el repositorio **público** `jonathangarcia-cpu/Casos-cl-nicos-interactivos` (rama `main`); cada cambio que se sube ahí se publica solo. Existe otro repositorio privado `casos-clinicos` que Vercel **no** usa. El docente sube los archivos desde la web de GitHub. Las carpetas (como `actualizaciones/`) se arrastran con Chrome.
+- Como el repositorio es público y Vercel sirve todo su contenido, **no se suben ahí casos de evaluación ni guías con respuestas**: cualquiera podría leer la clave en `https://…/casos/archivo.json`. Los casos se importan desde el panel sin subirlos.
 - Los cambios a `supabase.sql` se aplican pegando el archivo completo en el SQL Editor de Supabase. El aviso "destructive operations" es esperado por los `drop policy if exists` y el `revoke`.
 
 ## Pendientes conocidos

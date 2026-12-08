@@ -202,6 +202,22 @@ begin
 end $$;
 
 -- Quita de una pregunta todo lo que revelaría la respuesta
+-- Mezcla el orden de las opciones (única, monitoreo, indicaciones, estudios) para que la
+-- respuesta correcta no quede siempre en la misma posición. El orden es fijo para
+-- cada caso y pregunta: es el mismo antes y después de contestar, en la vista
+-- previa y en las estadísticas del docente.
+create or replace function public.cc_mezclar(p jsonb, p_sal text default '') returns jsonb
+language sql immutable as $$
+  select case
+    when coalesce(nullif(p->>'tipo', ''), 'unica') in ('unica', 'monitoreo', 'indicaciones', 'estudios')
+         and jsonb_typeof(p->'opciones') = 'array' and jsonb_array_length(p->'opciones') > 1
+    then jsonb_set(p, '{opciones}', (
+      select jsonb_agg(o order by md5(coalesce(p_sal, '') || '|' || coalesce(p->>'id', '') || '|' || coalesce(o->>'id', '')), n)
+        from jsonb_array_elements(p->'opciones') with ordinality t(o, n)))
+    else p
+  end
+$$;
+
 create or replace function public.cc_sanear(p jsonb) returns jsonb
 language plpgsql immutable as $$
 declare
@@ -216,7 +232,7 @@ begin
     'enunciado', p->'enunciado', 'puntos', coalesce(p->'puntos', '1'::jsonb),
     'contestada', false);
 
-  if v_tipo in ('unica', 'monitoreo', 'indicaciones') then
+  if v_tipo in ('unica', 'monitoreo', 'indicaciones', 'estudios') then
     r := r || jsonb_build_object('opciones', coalesce((
       select jsonb_agg(jsonb_build_object('id', o->'id', 'texto', o->'texto') order by n)
       from jsonb_array_elements(public.cc_arr(p->'opciones')) with ordinality t(o, n)), '[]'::jsonb));
@@ -269,10 +285,10 @@ begin
       'danina', v_valor = 'danina',
       'valor', v_valor);
 
-  elsif v_tipo = 'indicaciones' then
+  elsif v_tipo in ('indicaciones', 'estudios') then
     v_marcadas := public.cc_arr(p_respuesta->'opciones');
     if jsonb_array_length(v_marcadas) = 0 then
-      raise exception 'Marca al menos una indicación antes de responder.';
+      raise exception 'Marca al menos una opción antes de responder.';
     end if;
     select count(*) filter (where o->>'valor' = 'indicada'),
            count(*) filter (where o->>'valor' = 'indicada' and v_marcadas ? (o->>'id')),
@@ -368,7 +384,7 @@ begin
   for e, n in select x, o from jsonb_array_elements(v_lista) with ordinality t(x, o) loop
     v_paciente := public.cc_merge_ficha(v_paciente, e->'ficha', n::int);
     v_tl := case when jsonb_typeof(e->'texto_libre') = 'object'
-                  and coalesce(e->'texto_libre'->>'tipo', '') in ('hipotesis', 'plan')
+                  and coalesce(e->'texto_libre'->>'tipo', '') in ('hipotesis', 'plan', 'prediccion', 'explicacion')
                  then e->'texto_libre' end;
     v_tl_resp := p_textos->>(e->>'id');
     v_ocultas := v_tl is not null and v_tl_resp is null;
@@ -377,6 +393,7 @@ begin
 
     if not v_ocultas then
       for p in select x from jsonb_array_elements(public.cc_arr(e->'preguntas')) x loop
+        p := public.cc_mezclar(p, p_contenido->>'titulo');
         r := p_respuestas->(p->>'id');
         if r is null then
           v_pend := true;
@@ -404,6 +421,7 @@ begin
     'titulo', p_contenido->'titulo', 'materia', p_contenido->'materia',
     'introduccion', p_contenido->'introduccion', 'objetivos', p_contenido->'objetivos',
     'tiempo_min', p_contenido->'tiempo_min',
+    'ajustes', coalesce(p_contenido->'ajustes', '{}'::jsonb),
     'paciente', v_paciente, 'etapas', v_etapas,
     'total_etapas', v_total, 'completo', v_completo);
   if v_completo then
@@ -792,7 +810,7 @@ begin
       select jsonb_agg(jsonb_build_object(
         'id', p->>'id', 'etapa', e->>'titulo', 'numero_etapa', eo,
         'tipo', coalesce(nullif(p->>'tipo', ''), 'unica'), 'dominio', p->>'dominio',
-        'enunciado', p->>'enunciado', 'opciones', p->'opciones', 'elementos', p->'elementos',
+        'enunciado', p->>'enunciado', 'opciones', public.cc_mezclar(p, c->>'titulo')->'opciones', 'elementos', p->'elementos',
         'dosis', p->'dosis',
         'distribucion', public.cc_distribucion(p_caso, p_grupo, p->>'id'))
         order by eo, po)
@@ -870,6 +888,7 @@ grant execute on function
   public.cc_calificar(jsonb, jsonb),
   public.cc_calificacion(jsonb, jsonb),
   public.cc_sanear(jsonb),
+  public.cc_mezclar(jsonb, text),
   public.cc_merge_ficha(jsonb, jsonb, int),
   public.cc_merge_lista(jsonb, jsonb, int),
   public.cc_num(text),

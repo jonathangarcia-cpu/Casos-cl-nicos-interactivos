@@ -3,7 +3,7 @@
   'use strict';
   const {
     sb, configurado, rpc, esc, corto, num, fecha, arr, toast, mensajeError,
-    TIPOS_ETAPA, DOMINIOS, TIPOS_PREGUNTA, VALORES, ERRORES, Reproductor
+    TIPOS_ETAPA, DOMINIOS, TIPOS_PREGUNTA, VALORES, ERRORES, Reproductor, nombreDominio, etiquetaValor
   } = window.CC;
   const app = document.getElementById('app');
   const nav = document.getElementById('nav');
@@ -70,6 +70,8 @@
   const nuevaEtapa = (tipo = 'historia') => ({ id: uid('e'), tipo, titulo: '', texto: '', imagenes: [], ficha: {}, texto_libre: null, preguntas: [] });
   function nuevaPregunta(tipo) {
     const p = { id: uid('p'), tipo, dominio: tipo === 'unica' ? 'diagnostico' : tipo === 'monitoreo' ? 'seguimiento' : 'terapeutica', puntos: 1, enunciado: '', explicacion: '', referencia: '' };
+    const propios = st.ed ? arr(st.ed.c.dominios).filter(Boolean) : [];
+    if (propios.length) p.dominio = propios[0];
     asegurarTipo(p);
     return p;
   }
@@ -78,7 +80,7 @@
     if (p.tipo === 'unica' || p.tipo === 'monitoreo') {
       p.opciones = ops.length ? ops.map((o) => Object.assign(o, { valor: ({ indicada: 'optima', innecesaria: 'suboptima' })[o.valor] || o.valor || 'suboptima' }))
         : [opcion('optima'), opcion('suboptima'), opcion('suboptima'), opcion('suboptima')];
-    } else if (p.tipo === 'indicaciones') {
+    } else if (p.tipo === 'indicaciones' || p.tipo === 'estudios') {
       p.opciones = ops.length ? ops.map((o) => Object.assign(o, { valor: ({ optima: 'indicada', aceptable: 'indicada', suboptima: 'innecesaria' })[o.valor] || o.valor || 'innecesaria' }))
         : [opcion('indicada'), opcion('indicada'), opcion('innecesaria'), opcion('danina')];
       if (p.penalizacion_innecesaria == null) p.penalizacion_innecesaria = 0.25;
@@ -150,14 +152,16 @@
         if (ids.has(p.id)) add(s, `${m}: identificador repetido.`);
         ids.add(p.id);
         if (vacio(p.enunciado)) add(s, `${m}: falta el enunciado.`);
+        const niveles = arr(c.dominios).filter(Boolean);
+        if (niveles.length && !niveles.includes(p.dominio)) add(s, `${m}: elige uno de los niveles definidos en datos generales.`);
         const ops = arr(p.opciones);
         if (p.tipo === 'unica' || p.tipo === 'monitoreo') {
           if (ops.length < 2) add(s, `${m}: necesita al menos dos opciones.`);
           if (!ops.some((o) => o.valor === 'optima')) add(s, `${m}: marca una opción como óptima.`);
           if (ops.some((o) => vacio(o.texto))) add(s, `${m}: hay opciones sin texto.`);
-        } else if (p.tipo === 'indicaciones') {
+        } else if (p.tipo === 'indicaciones' || p.tipo === 'estudios') {
           if (ops.length < 3) add(s, `${m}: necesita al menos tres opciones.`);
-          if (!ops.some((o) => o.valor === 'indicada')) add(s, `${m}: marca al menos una opción como indicada.`);
+          if (!ops.some((o) => o.valor === 'indicada')) add(s, `${m}: marca al menos una opción como ${p.tipo === 'estudios' ? 'oportuna' : 'indicada'}.`);
           if (ops.some((o) => vacio(o.texto))) add(s, `${m}: hay opciones sin texto.`);
         } else if (p.tipo === 'priorizacion') {
           if (arr(p.elementos).length < 3) add(s, `${m}: necesita al menos tres elementos.`);
@@ -165,7 +169,6 @@
         } else if (p.tipo === 'dosis') {
           const d = p.dosis || {};
           if (vacio(d.correcta) || !Number.isFinite(Number(d.correcta))) add(s, `${m}: falta el valor correcto.`);
-          if (vacio(d.unidad)) add(s, `${m}: falta la unidad.`);
         }
       });
     });
@@ -407,6 +410,8 @@
       ${campo('Tiempo estimado (minutos)', 'tiempo_min', { numero: true })}</div>
       ${campo('Introducción para el alumno', 'introduccion', { area: true, filas: 4, ayuda: 'Se muestra antes de la primera etapa. No adelantes el diagnóstico.' })}
       ${lineas('Objetivos de aprendizaje', 'objetivos', 'Uno por línea. Empieza con un verbo: reconocer, explicar, decidir, calcular.')}
+      ${lineas('Niveles para el desglose del puntaje', 'dominios', 'Opcional. Uno por línea, por ejemplo: Transmisión sináptica. Si lo dejas vacío se usan Diagnóstico, Fisiopatología, Terapéutica y Seguimiento.')}
+      <label class="check"><input type="checkbox" data-p="ajustes.confianza" ${getPath(C(), 'ajustes.confianza') ? 'checked' : ''}>Pedir al alumno que indique cuánta seguridad tiene antes de responder cada pregunta</label>
       </section>`;
   }
   function formPaciente() {
@@ -423,11 +428,15 @@
       <p class="ayuda">El alumno lo ve al terminar la última etapa, junto con su desempeño y su reflexión.</p>
       ${campo('Diagnóstico final', 'cierre.diagnostico', { area: true, filas: 2 })}
       ${campo('Fisiopatología', 'cierre.fisiopatologia', { area: true, filas: 6 })}
-      ${campo('Plan terapéutico definitivo', 'cierre.plan', { area: true, filas: 5, ayuda: 'Incluye mecanismo, dosis, vigilancia y duración. El alumno lo compara con el plan que escribió.' })}
+      ${campo('Plan terapéutico definitivo', 'cierre.plan', { area: true, filas: 5, ayuda: 'Incluye mecanismo, dosis, vigilancia y duración. Déjalo vacío si el caso no trata de tratamiento.' })}
+      ${campo('Qué pasó después (opcional)', 'cierre.epilogo', { area: true, filas: 3 })}
+      ${lineas('Puntos clave generales', 'cierre.puntos_clave', 'Opcional. Útil en casos sin enfoque diagnóstico o terapéutico.')}
       ${lineas('Puntos clave diagnósticos', 'cierre.puntos_diagnosticos')}
       ${lineas('Puntos clave terapéuticos', 'cierre.puntos_terapeuticos')}
       ${lineas('Referencias', 'cierre.referencias', 'Una por línea.')}
-      ${lineas('Preguntas de reflexión del caso', 'cierre.reflexion', 'Una pregunta por línea. Si escribes preguntas aquí, al final el alumno contesta solo estas. Si lo dejas vacío, la plataforma arma las preguntas a partir de sus errores.', 6)}
+      <h3>Reflexión final</h3>
+      ${lineas('Preguntas de reflexión', 'cierre.reflexion', 'Una por línea. Si escribes preguntas aquí, el alumno contesta estas al final. Si lo dejas vacío, la plataforma usa sus preguntas automáticas.', 6)}
+      <label class="check"><input type="checkbox" data-p="cierre.reflexion_errores" ${(getPath(C(), 'cierre.reflexion_errores') === undefined ? !arr(getPath(C(), 'cierre.reflexion')).length : getPath(C(), 'cierre.reflexion_errores') !== false) ? 'checked' : ''}>Agregar también preguntas sobre las respuestas en que el alumno se equivocó</label>
       </section>`;
   }
   function formRevision() {
@@ -471,7 +480,9 @@
       <div class="fila-2"><label class="campo"><span>El alumno escribe primero</span><select data-tl="${i}">
         <option value="" ${!tl ? 'selected' : ''}>Nada, ve las preguntas directamente</option>
         <option value="hipotesis" ${tl === 'hipotesis' ? 'selected' : ''}>Su hipótesis diagnóstica</option>
-        <option value="plan" ${tl === 'plan' ? 'selected' : ''}>Su plan terapéutico</option></select></label>
+        <option value="plan" ${tl === 'plan' ? 'selected' : ''}>Su plan terapéutico</option>
+        <option value="prediccion" ${tl === 'prediccion' ? 'selected' : ''}>Su predicción de lo que va a pasar</option>
+        <option value="explicacion" ${tl === 'explicacion' ? 'selected' : ''}>Su explicación del mecanismo</option></select></label>
       ${tl ? campo('Indicación para el alumno', `${P}.texto_libre.indicacion`, { ph: 'Con lo que sabes hasta ahora, escribe…' }) : ''}</div>
       </section>
       <section class="ed-seccion"><h2>Preguntas de esta etapa</h2>
@@ -482,12 +493,23 @@
       </section>`;
   }
 
+  const esMarcarEd = (p) => p.tipo === 'indicaciones' || p.tipo === 'estudios';
+
+  function opcionesDominio(p) {
+    const propios = arr(C().dominios).filter(Boolean);
+    const o = propios.length ? Object.fromEntries(propios.map((d) => [d, d])) : Object.assign({}, DOMINIOS);
+    if (p.dominio && !(p.dominio in o)) o[p.dominio] = nombreDominio(p.dominio);
+    return o;
+  }
+
   function formPregunta(i, j, p, n) {
     const P = `etapas.${i}.preguntas.${j}`;
     const tx = ['terapeutica', 'seguimiento'].includes(p.dominio);
     let cuerpo = '';
-    if (p.tipo === 'unica' || p.tipo === 'monitoreo' || p.tipo === 'indicaciones') {
-      const valores = p.tipo === 'indicaciones'
+    if (['unica', 'monitoreo', 'indicaciones', 'estudios'].includes(p.tipo)) {
+      const valores = p.tipo === 'estudios'
+        ? { indicada: 'Oportuno', innecesaria: 'Innecesario', danina: 'Riesgoso' }
+        : p.tipo === 'indicaciones'
         ? { indicada: 'Indicada', innecesaria: 'Innecesaria', danina: 'Dañina' }
         : { optima: 'Óptima', aceptable: 'Aceptable', suboptima: 'Subóptima', danina: 'Dañina' };
       const ops = arr(p.opciones);
@@ -499,12 +521,12 @@
           <textarea data-p="${Q}.texto" rows="2" placeholder="Texto de la opción" aria-label="Texto de la opción">${esc(o.texto || '')}</textarea>
           <textarea data-p="${Q}.justificacion" rows="2" placeholder="Por qué es ${(valores[o.valor] || '').toLowerCase()}: el alumno lo lee al responder" aria-label="Justificación" style="margin-top:8px">${esc(o.justificacion || '')}</textarea>
           <input data-p="${Q}.referencia" value="${esc(o.referencia || '')}" placeholder="Referencia (opcional)" aria-label="Referencia" style="margin-top:8px">
-          <label class="check"><input type="checkbox" data-toggle="${Q}.consecuencia" data-def='{"titulo":"","texto":""}' ${o.consecuencia ? 'checked' : ''}>Si la ${p.tipo === 'indicaciones' ? 'indican' : 'eligen'}, mostrar qué le pasa al paciente</label>
+          <label class="check"><input type="checkbox" data-toggle="${Q}.consecuencia" data-def='{"titulo":"","texto":""}' ${o.consecuencia ? 'checked' : ''}>Si la ${p.tipo === 'indicaciones' ? 'indican' : (p.tipo === 'estudios' ? 'piden' : 'eligen')}, mostrar qué le pasa al paciente</label>
           ${o.consecuencia ? `<div class="subcaja"><input data-p="${Q}.consecuencia.titulo" value="${esc(o.consecuencia.titulo || '')}" placeholder="Cuándo (por ejemplo: al día siguiente)" aria-label="Momento de la consecuencia">
             <textarea data-p="${Q}.consecuencia.texto" rows="2" placeholder="Qué le pasa al paciente" aria-label="Consecuencia" style="margin-top:8px">${esc(o.consecuencia.texto || '')}</textarea></div>` : ''}
         </div>`;
-      }).join('') + `<button class="btn btn-chico" data-acc="op-agregar" data-path="${P}.opciones" data-valor="${p.tipo === 'indicaciones' ? 'innecesaria' : 'suboptima'}">Agregar opción</button>`;
-      if (p.tipo === 'indicaciones') cuerpo += `<div class="fila-2" style="margin-top:14px">${campo('Descuento por cada indicación innecesaria', `${P}.penalizacion_innecesaria`, { numero: true, ayuda: 'De 0 a 1. Con 0.25, cuatro innecesarias restan lo mismo que una dañina.' })}</div>`;
+      }).join('') + `<button class="btn btn-chico" data-acc="op-agregar" data-path="${P}.opciones" data-valor="${esMarcarEd(p) ? 'innecesaria' : 'suboptima'}">Agregar opción</button>`;
+      if (p.tipo === 'indicaciones' || p.tipo === 'estudios') cuerpo += `<div class="fila-2" style="margin-top:14px">${campo(p.tipo === 'estudios' ? 'Descuento por cada estudio innecesario' : 'Descuento por cada indicación innecesaria', `${P}.penalizacion_innecesaria`, { numero: true, ayuda: 'De 0 a 1. Con 0.25, cuatro de más restan lo mismo que uno riesgoso.' })}</div>`;
       else cuerpo += `<div class="fila-2" style="margin-top:14px">${campo('Crédito de una opción aceptable', `${P}.credito_aceptable`, { numero: true, ph: '0.5', ayuda: 'De 0 a 1. Si lo dejas vacío vale 0.5.' })}</div>`;
     } else if (p.tipo === 'priorizacion') {
       const els = arr(p.elementos);
@@ -530,7 +552,7 @@
         ${botonesMover(`etapas.${i}.preguntas`, j, n, 'pregunta')}
         <button class="btn btn-chico" data-acc="preg-duplicar" data-e="${i}" data-j="${j}">Duplicar</button>
         <button class="btn btn-chico btn-peligro" data-acc="quitar" data-path="etapas.${i}.preguntas" data-i="${j}" data-confirmar="¿Eliminar la pregunta ${j + 1}?">Eliminar</button></div>
-      <div class="fila-3">${selector('Tipo', `${P}.tipo`, TIPOS_PREGUNTA, 'data-retipo="1"')}${selector('Dominio', `${P}.dominio`, DOMINIOS, 'data-repintar="1"')}${campo('Puntos', `${P}.puntos`, { numero: true })}</div>
+      <div class="fila-3">${selector('Tipo', `${P}.tipo`, TIPOS_PREGUNTA, 'data-retipo="1"')}${selector('Dominio', `${P}.dominio`, opcionesDominio(p), 'data-repintar="1"')}${campo('Puntos', `${P}.puntos`, { numero: true })}</div>
       ${campo('Enunciado', `${P}.enunciado`, { area: true, filas: 2 })}
       ${cuerpo}
       <h3 style="font-size:.98rem">Para recordar</h3>
@@ -721,7 +743,7 @@
   }
 
   function htmlResultados(datos, est) {
-    const doms = Object.keys(DOMINIOS).filter((d) => arr(est.preguntas).some((p) => (p.dominio || 'diagnostico') === d));
+    const doms = [...new Set(arr(est.preguntas).map((p) => p.dominio || 'diagnostico'))];
     const ini = datos.filter((d) => d.intento_id);
     const ter = datos.filter((d) => d.terminado);
     const prom = ter.length ? ter.reduce((s, d) => s + Number(d.calificacion.puntaje || 0), 0) / ter.length : null;
@@ -732,7 +754,7 @@
     const estado = (d) => !d.intento_id ? '<span class="chip">Sin iniciar</span>' : d.terminado ? '<span class="chip chip-optima">Terminado</span>' : `<span class="chip chip-aceptable">En curso, ${d.calificacion.contestadas} de ${d.calificacion.total}</span>`;
     const reflex = (d) => !d.reflexion ? (d.terminado ? '<span class="chip">Pendiente</span>' : '') : d.retro ? `<span class="chip chip-optima">${d.retro_leida ? 'Respondida y leída' : 'Respondida'}</span>` : '<span class="chip chip-terapia">Por responder</span>';
 
-    const tabla = `<div class="tabla-envoltura" style="max-width:none"><table class="tabla-panel"><thead><tr><th>Alumno</th>${multi ? '<th>Grupo</th>' : ''}<th>Estado</th><th>Puntaje</th>${doms.map((d) => `<th>${DOMINIOS[d]}</th>`).join('')}<th>Dañinas</th><th>Reflexión</th></tr></thead><tbody>
+    const tabla = `<div class="tabla-envoltura" style="max-width:none"><table class="tabla-panel"><thead><tr><th>Alumno</th>${multi ? '<th>Grupo</th>' : ''}<th>Estado</th><th>Puntaje</th>${doms.map((d) => `<th>${esc(nombreDominio(d))}</th>`).join('')}<th>Dañinas</th><th>Reflexión</th></tr></thead><tbody>
       ${datos.map((d) => {
         const c = d.calificacion || {};
         return `<tr class="${d.intento_id ? 'clic' : ''}" ${d.intento_id ? `data-intento="${d.intento_id}" tabindex="0"` : ''}>
@@ -746,17 +768,17 @@
       const d = p.distribucion || {};
       const prom2 = d.n ? Math.round(100 * Number(d.promedio || 0)) : null;
       let det = '';
-      if (['unica', 'monitoreo', 'indicaciones'].includes(p.tipo)) {
+      if (['unica', 'monitoreo', 'indicaciones', 'estudios'].includes(p.tipo)) {
         det = arr(p.opciones).map((o, k) => {
           const pc = d.n ? Math.round(100 * ((d.opciones || {})[o.id] || 0) / d.n) : 0;
-          const v = o.valor || (p.tipo === 'indicaciones' ? 'innecesaria' : 'suboptima');
-          return `<div class="est-op"><span>${p.tipo === 'indicaciones' ? '' : `<b>${letra(k)}</b> `}${esc(corto(o.texto, 120))} <span class="chip chip-${esc(v)}">${VALORES[v]}</span></span><span class="dist-barra"><i style="width:${pc}%"></i></span><b>${pc}%</b></div>`;
+          const v = o.valor || (esMarcarEd(p) ? 'innecesaria' : 'suboptima');
+          return `<div class="est-op"><span>${esMarcarEd(p) ? '' : `<b>${letra(k)}</b> `}${esc(corto(o.texto, 120))} <span class="chip chip-${esc(v)}">${esc(etiquetaValor(p, v))}</span></span><span class="dist-barra"><i style="width:${pc}%"></i></span><b>${pc}%</b></div>`;
         }).join('');
       } else {
         const pc = d.n ? Math.round(100 * (d.correctas || 0) / d.n) : 0;
         det = `<p class="ayuda" style="margin:10px 0 0">${pc}% respondió ${p.tipo === 'priorizacion' ? 'con todo en su lugar' : 'con el valor correcto'}.</p>`;
       }
-      return `<details class="est-preg"><summary><div><small>P${i + 1}, etapa ${p.numero_etapa}, ${esc(TIPOS_PREGUNTA[p.tipo] || '')}, ${esc(DOMINIOS[p.dominio] || '')}</small>${esc(corto(p.enunciado, 150))}</div>
+      return `<details class="est-preg"><summary><div><small>P${i + 1}, etapa ${p.numero_etapa}, ${esc(TIPOS_PREGUNTA[p.tipo] || '')}, ${esc(nombreDominio(p.dominio))}</small>${esc(corto(p.enunciado, 150))}</div>
         <div class="est-num"><span>${d.n || 0} resp.</span><span>Promedio ${prom2 == null ? '—' : prom2 + '%'}</span>${d.daninas ? `<span class="alerta-texto">${d.daninas} dañina${d.daninas > 1 ? 's' : ''}</span>` : ''}</div></summary>
         <div style="margin-top:12px">${det}</div></details>`;
     }).join('');
@@ -772,7 +794,7 @@
       g.filas.push(d);
     });
     const comparacion = porGrupo.length < 2 ? '' : `<div class="seccion" style="margin-top:0"><h2>Comparación por grupo</h2>
-      <div class="tabla-envoltura" style="max-width:none"><table class="tabla-panel"><thead><tr><th>Grupo</th><th>Alumnos</th><th>Iniciaron</th><th>Terminaron</th><th>Promedio</th>${doms.map((d) => `<th>${DOMINIOS[d]}</th>`).join('')}<th>Con dañinas</th><th>Reflexiones por responder</th></tr></thead><tbody>
+      <div class="tabla-envoltura" style="max-width:none"><table class="tabla-panel"><thead><tr><th>Grupo</th><th>Alumnos</th><th>Iniciaron</th><th>Terminaron</th><th>Promedio</th>${doms.map((d) => `<th>${esc(nombreDominio(d))}</th>`).join('')}<th>Con dañinas</th><th>Reflexiones por responder</th></tr></thead><tbody>
       ${porGrupo.map((g) => {
         const gi = g.filas.filter((d) => d.intento_id);
         const gt = g.filas.filter((d) => d.terminado);
@@ -839,10 +861,10 @@
     if (ids.length) resp = await q(sb.from('respuestas').select('intento_id,pregunta_id,resultado').in('intento_id', ids));
     const mapa = {};
     resp.forEach((r) => { (mapa[r.intento_id] = mapa[r.intento_id] || {})[r.pregunta_id] = r.resultado; });
-    const doms = Object.keys(DOMINIOS);
+    const doms = [...new Set(arr(est.preguntas).map((p) => p.dominio || 'diagnostico'))];
     const pregs = arr(est.preguntas);
-    const enc = ['Grupo', 'Código', 'Nombre', 'Estado', 'Puntaje', ...doms.map((d) => `${DOMINIOS[d]} %`), 'Decisiones dañinas', 'Reflexión', 'Retroalimentación',
-      ...pregs.map((p, i) => `P${i + 1} etapa ${p.numero_etapa} (${DOMINIOS[p.dominio] || ''}) %`)];
+    const enc = ['Grupo', 'Código', 'Nombre', 'Estado', 'Puntaje', ...doms.map((d) => `${nombreDominio(d)} %`), 'Decisiones dañinas', 'Reflexión', 'Retroalimentación',
+      ...pregs.map((p, i) => `P${i + 1} etapa ${p.numero_etapa} (${nombreDominio(p.dominio)}) %`)];
     const filas = datos.map((d) => {
       const c = d.calificacion || {};
       const r = mapa[d.intento_id] || {};

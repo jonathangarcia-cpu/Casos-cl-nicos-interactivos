@@ -323,7 +323,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
 .puntaje b { font-family: var(--serif); font-size: 3.4rem; line-height: 1; font-weight: 600; }
 .puntaje span { color: var(--tinta-3); }
 .dominios { display: grid; gap: 12px; margin-bottom: 20px; }
-.dominio { display: grid; grid-template-columns: 130px 1fr 52px; gap: 12px; align-items: center; font-size: .92rem; }
+.dominio { display: grid; grid-template-columns: minmax(130px, 210px) 1fr 52px; gap: 12px; align-items: center; font-size: .92rem; }
 .dominio-barra { height: 10px; border-radius: 5px; background: var(--linea-suave); overflow: hidden; }
 .dominio-barra i { display: block; height: 100%; background: var(--primario); border-radius: 5px; }
 .dominio b { text-align: right; }
@@ -342,6 +342,23 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
 .retro-docente p { white-space: pre-wrap; font-family: var(--serif); }
 
 .vista-previa-banda { padding: 10px 16px; border-radius: 8px; background: var(--aceptable-suave); color: var(--aceptable); font-weight: 600; margin-bottom: 20px; font-size: .92rem; }
+
+/* Seguridad al responder y calibración */
+.confianza { margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--linea); }
+.confianza p { margin: 0 0 8px; font-weight: 600; font-size: .9rem; }
+.confianza-ops { display: flex; flex-wrap: wrap; gap: 8px; }
+.confianza-ops label { display: inline-flex; gap: 8px; align-items: center; padding: 7px 12px; border: 1px solid var(--linea); border-radius: 999px; cursor: pointer; font-size: .9rem; }
+.confianza-ops label:hover { border-color: var(--primario); }
+.confianza-ops label:has(input:checked) { border-color: var(--primario); background: var(--primario-suave); color: var(--primario); font-weight: 600; }
+.confianza-ops input { margin: 0; accent-color: var(--primario); }
+.calibracion { margin-top: 26px; }
+.calibracion h3 { font-size: 1.08rem; margin: 0 0 4px; }
+.calibracion summary { cursor: pointer; font-weight: 600; font-size: .92rem; }
+.tabla td.num, .tabla th.num { text-align: right; }
+.tabla tr.desajuste td { color: var(--danina); }
+.tabla tr.sorpresa td { color: var(--optima); }
+.lista-clave { padding-left: 20px; margin: 0; font-size: .96rem; }
+.lista-clave li { margin-bottom: 8px; }
 
 /* ---------- Panel docente ---------- */
 .encabezado { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; }
@@ -443,7 +460,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
   .etapa-marca::after { top: 34px; }
   .pregunta { padding: 16px; }
   .puntos-clave, .fila-2, .fila-3 { grid-template-columns: 1fr; }
-  .dominio { grid-template-columns: 100px 1fr 46px; }
+  .dominio { grid-template-columns: 120px 1fr 46px; }
   .caso-item { grid-template-columns: 1fr; }
   .est-op { grid-template-columns: 1fr 90px 40px; }
   .tabla-panel { font-size: .85rem; }

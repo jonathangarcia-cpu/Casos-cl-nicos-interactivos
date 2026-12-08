@@ -20,6 +20,9 @@ Igual que en la Expo, **Supabase** guarda la información y **Vercel** publica l
 | `config.js` | Los dos datos de conexión de **su** proyecto de Supabase (paso 5) |
 | `supabase.sql` | La base de datos completa; se ejecuta una vez en Supabase |
 | `casos/demo-hiperpotasemia.json` | Caso de demostración que usa los cinco tipos de pregunta |
+| `casos/miastenia-gravis-fisiologia.json` | Caso de miastenia gravis centrado en fisiología, para segundo semestre |
+| `casos/ckm-sindrome-cardiorrenometabolico.json` | Caso de síndrome cardiovascular-renal-metabólico en 15 etapas, para Fisiopatología Médica |
+| `actualizaciones/` | Parches de base de datos para instalaciones anteriores (ver más abajo) |
 | `CLAUDE.md` | Instrucciones para seguir desarrollando el proyecto con Claude Code |
 
 ---
@@ -92,7 +95,13 @@ Las dos direcciones que usará son:
 
 **Casos.** El editor tiene cuatro secciones: datos generales, paciente al inicio, etapas y cierre. La sección **Revisión** le dice qué falta antes de asignar el caso. Use **Vista previa** para recorrerlo como alumno sin guardar respuestas. Los cambios que guarde **no afectan** a los alumnos que ya empezaron: cada uno conserva la versión con la que inició.
 
-**Etapas.** Cada etapa tiene un tipo (presentación, estudios, decisión terapéutica, evolución, etc.), un texto, imágenes opcionales y resultados que actualizan la ficha del paciente. Puede pedir que el alumno escriba su hipótesis o su plan **antes** de ver las opciones. Una etapa sin preguntas se muestra junto con la siguiente.
+**Etapas.** Cada etapa tiene un tipo (presentación, estudios, decisión terapéutica, evolución, etc.), un texto, imágenes opcionales y resultados que actualizan la ficha del paciente. Puede pedir que el alumno escriba algo **antes** de ver las opciones: su hipótesis diagnóstica, su plan terapéutico, su predicción de lo que va a pasar o su explicación del mecanismo. Lo que escriba reaparece en su reflexión final. Una etapa sin preguntas se muestra junto con la siguiente.
+
+**Casos que no son de diagnóstico ni de tratamiento.** Tres ajustes permiten usar la plataforma para fisiología o ciencias básicas:
+
+- En *Datos generales* puede definir sus propios **niveles para el desglose del puntaje** (por ejemplo, Transmisión sináptica o Excitabilidad de membrana) en lugar de los de clínica. Si lo deja vacío se usan Diagnóstico, Fisiopatología, Terapéutica y Seguimiento.
+- También en *Datos generales* puede activar que el alumno indique **cuánta seguridad tiene** antes de responder cada pregunta. Al terminar, ve una tabla que compara su seguridad con sus aciertos: en rojo las preguntas en que estaba muy seguro y falló, en verde aquellas en que acertó dudando. Usted ve lo mismo en el detalle de cada alumno.
+- En *Cierre del caso* puede escribir sus **propias preguntas de reflexión**, una por línea, y decidir si además quiere las preguntas automáticas sobre los errores del alumno.
 
 **Preguntas de reflexión.** En el cierre del caso puede escribir sus propias preguntas de reflexión, una por línea. Si las escribe, el alumno contesta solo esas al terminar. Si deja el campo vacío, la plataforma arma las preguntas a partir de los errores de cada alumno.
 
@@ -102,6 +111,7 @@ Las dos direcciones que usará son:
 
 - *Una sola mejor respuesta*: cada opción se clasifica como óptima, aceptable, subóptima o dañina.
 - *Hoja de indicaciones*: el alumno marca todo lo que indicaría; cada opción es indicada, innecesaria o dañina.
+- *Solicitud de estudios*: el alumno marca qué estudios pediría en ese momento; cada uno es oportuno, innecesario o riesgoso. Se califica igual que la hoja de indicaciones, de modo que pedir de más también cuesta.
 - *Priorización*: usted escribe las intervenciones en el orden correcto y al alumno se le muestran mezcladas.
 - *Dosificación*: valor correcto, unidad, tolerancia y límites que vuelven peligrosa la dosis.
 - *Monitoreo y ajuste*: igual que la de una sola respuesta, pensada para la vigilancia después de tratar.
@@ -136,3 +146,7 @@ Cualquier opción puede tener una **consecuencia**: lo que le pasa al paciente s
 | "Esta cuenta no está registrada como docente" | El correo del paso 3 no coincide con el de la tabla docentes | Table Editor > docentes: corrija el correo |
 | El alumno ve "No encontramos ese grupo" | La clave está mal escrita o el grupo está inactivo | Revise el grupo en el panel |
 | Subí cambios a GitHub y la página no cambia | Vercel no publicó el último cambio | Vercel > Deployments > tres puntos > Redeploy |
+
+## Si ya tenía la plataforma instalada
+
+Si ejecutó `supabase.sql` antes del 7 de diciembre de 2026 y ahora sube esta versión de los archivos, abra **SQL Editor** en Supabase y ejecute una sola vez, y en orden, los archivos de la carpeta `actualizaciones/`: `01-predicciones-y-seguridad.sql` y `02-seleccion-de-estudios.sql`. El primero habilita las predicciones, las explicaciones y la seguridad del alumno; el segundo, la solicitud de estudios. Ninguno borra ni modifica datos: sus casos, grupos, alumnos y reflexiones se conservan. Si prefiere, puede ejecutar de nuevo el `supabase.sql` completo, que produce el mismo resultado.

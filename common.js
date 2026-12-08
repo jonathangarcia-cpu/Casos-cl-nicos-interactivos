@@ -52,10 +52,13 @@
   };
   const DOMINIOS = { diagnostico: 'Diagnóstico', fisiopatologia: 'Fisiopatología', terapeutica: 'Terapéutica', seguimiento: 'Seguimiento' };
   const TIPOS_PREGUNTA = {
-    unica: 'Una sola mejor respuesta', indicaciones: 'Hoja de indicaciones', priorizacion: 'Priorización',
-    dosis: 'Dosificación', monitoreo: 'Monitoreo y ajuste'
+    unica: 'Una sola mejor respuesta', indicaciones: 'Hoja de indicaciones', estudios: 'Solicitud de estudios',
+    priorizacion: 'Priorización', dosis: 'Cálculo o dosis', monitoreo: 'Monitoreo y ajuste'
   };
   const VALORES = { optima: 'Óptima', aceptable: 'Aceptable', suboptima: 'Subóptima', danina: 'Dañina', indicada: 'Indicada', innecesaria: 'Innecesaria' };
+  const VALORES_ESTUDIO = { indicada: 'Oportuno', innecesaria: 'Innecesario', danina: 'Riesgoso' };
+  const etiquetaValor = (p, v) => ((p && p.tipo === 'estudios' && VALORES_ESTUDIO[v]) || VALORES[v] || VALORES.suboptima);
+  const esMarcar = (p) => p.tipo === 'indicaciones' || p.tipo === 'estudios';
   const ERRORES_DX = {
     conocimiento: 'Me faltaba conocimiento sobre el tema',
     dato: 'Interpreté mal un dato del caso',
@@ -73,6 +76,16 @@
     otro: 'Otro'
   };
   const ERRORES = Object.assign({}, ERRORES_DX, ERRORES_TX);
+  const TEXTO_LIBRE = {
+    hipotesis: { nombre: 'hipótesis diagnóstica', tu: 'tu hipótesis', indicacion: 'Antes de ver las opciones, escribe tu hipótesis diagnóstica.' },
+    plan: { nombre: 'plan terapéutico', tu: 'tu plan', indicacion: 'Antes de ver las opciones, escribe tu plan terapéutico.' },
+    prediccion: { nombre: 'predicción', tu: 'tu predicción', indicacion: 'Antes de ver qué pasó, escribe tu predicción y por qué la haces.' },
+    explicacion: { nombre: 'explicación', tu: 'tu explicación', indicacion: 'Antes de ver las opciones, explica el mecanismo con tus palabras.' }
+  };
+  const infoTL = (tipo) => TEXTO_LIBRE[tipo] || TEXTO_LIBRE.hipotesis;
+  const CONFIANZA = { 1: 'Poca: estoy adivinando', 2: 'Algo: tengo dudas', 3: 'Mucha: creo que lo sé' };
+  const CONFIANZA_CORTA = { 1: 'Poca', 2: 'Algo', 3: 'Mucha' };
+  const nombreDominio = (d) => DOMINIOS[d] || d || DOMINIOS.diagnostico;
   const esTerapia = (p) => ['terapeutica', 'seguimiento'].includes(p.dominio);
 
   function toast(msg) {
@@ -97,6 +110,12 @@
     if (p.tipo === 'unica' || p.tipo === 'monitoreo') {
       return { optima: 'Respuesta óptima', aceptable: 'Respuesta aceptable', suboptima: 'Respuesta subóptima', danina: 'Esta decisión dañaría al paciente' }[c];
     }
+    if (p.tipo === 'estudios') {
+      const partes = [`Solicitaste ${r.aciertos} de ${r.indicadas} estudios oportunos`];
+      if (r.innecesarias) partes.push(`${r.innecesarias} innecesario${r.innecesarias > 1 ? 's' : ''}`);
+      if (r.daninas) partes.push(`${r.daninas} riesgoso${r.daninas > 1 ? 's' : ''}`);
+      return partes.join(', ');
+    }
     if (p.tipo === 'indicaciones') {
       const partes = [`Marcaste ${r.aciertos} de ${r.indicadas} indicaciones necesarias`];
       if (r.innecesarias) partes.push(`${r.innecesarias} innecesaria${r.innecesarias > 1 ? 's' : ''}`);
@@ -115,30 +134,37 @@
 
   // ---------- Reflexión: preguntas armadas a partir de los errores ----------
   function construirReflexion(v) {
+    const cierre = v.cierre || {};
+    const propias = arr(cierre.reflexion).map((x) => String(x || '').trim()).filter(Boolean);
+    // Sin indicación explícita: si el caso trae sus propias preguntas, se usan solo esas
+    const conErrores = cierre.reflexion_errores === undefined ? !propias.length : cierre.reflexion_errores !== false;
     const items = [];
     const textos = [];
+    const revisar = [];
     arr(v.etapas).forEach((e) => {
       if (e.texto_libre && e.texto_libre.respuesta) textos.push({ etapa: e, tipo: e.texto_libre.tipo, texto: e.texto_libre.respuesta });
       arr(e.preguntas).forEach((p) => {
         if (!p.contestada) return;
         const r = p.resultado || {};
         if (r.puntaje >= 1 && !r.danina) return;
+        revisar.push({ p, e, r });
         items.push({ p, e, r, prompt: promptDe(p, e, r) });
       });
     });
-    // Si el caso trae sus propias preguntas de reflexión (cierre.reflexion), se usan solo esas
-    const propias = arr((v.cierre || {}).reflexion).map((s) => String(s == null ? '' : s).trim()).filter(Boolean);
-    if (propias.length) return { items: [], textos, generales: propias };
     items.sort((a, b) => (b.r.danina ? 1 : 0) - (a.r.danina ? 1 : 0) ||
       (esTerapia(b.p) ? 1 : 0) - (esTerapia(a.p) ? 1 : 0) || (a.r.puntaje || 0) - (b.r.puntaje || 0));
-    const generales = [];
-    const plan = textos.find((t) => t.tipo === 'plan');
-    const hip = textos.find((t) => t.tipo === 'hipotesis');
-    if (!items.length) generales.push('Respondiste todas las preguntas sin errores. ¿En qué momento dudaste y qué dato te ayudó a decidir?');
-    if (plan) generales.push(`Compara el plan que escribiste en la etapa ${plan.etapa.numero} con el plan terapéutico de la discusión. ¿Qué coincidió, qué te faltó y por qué?`);
-    if (hip) generales.push(`Revisa la hipótesis que escribiste en la etapa ${hip.etapa.numero}. ¿Se sostuvo con la información posterior? ¿Qué dato la confirmó o debió hacerte cambiarla?`);
-    generales.push('Si mañana llegara a tu guardia un paciente parecido, ¿qué harías diferente?');
-    return { items: items.slice(0, 4), textos, generales };
+    let generales = propias;
+    if (!generales.length) {
+      generales = [];
+      const de = (tipo) => textos.find((t) => t.tipo === tipo);
+      const plan = de('plan'); const hip = de('hipotesis'); const pred = de('prediccion');
+      if (!items.length) generales.push('Respondiste todas las preguntas sin errores. ¿En qué momento dudaste y qué dato te ayudó a decidir?');
+      if (plan) generales.push(`Compara el plan que escribiste en la etapa ${plan.etapa.numero} con el plan terapéutico de la discusión. ¿Qué coincidió, qué te faltó y por qué?`);
+      if (hip) generales.push(`Revisa la hipótesis que escribiste en la etapa ${hip.etapa.numero}. ¿Se sostuvo con la información posterior? ¿Qué dato la confirmó o debió hacerte cambiarla?`);
+      if (pred) generales.push(`Compara la predicción que escribiste en la etapa ${pred.etapa.numero} con lo que realmente pasó. ¿Qué idea tenías y qué la confirmó o la corrigió?`);
+      generales.push('Si mañana llegara a tu guardia un paciente parecido, ¿qué harías diferente?');
+    }
+    return { items: conErrores ? items.slice(0, 4) : [], textos, generales, revisar, conErrores };
   }
   const cita = (t, n) => `«${corto(t, n).replace(/[.;:,\s]+$/, '')}»`;
   function promptDe(p, e, r) {
@@ -151,15 +177,17 @@
       if (r.danina) return `${donde} elegiste ${cita(elegida.texto)}, una decisión que dañaría al paciente. ¿Qué dato del paciente o del fármaco debiste considerar antes de decidir?`;
       return `${donde} elegiste ${cita(elegida.texto)}. La mejor opción era ${cita(mejor.texto)}. ¿Qué dato del caso te llevó a tu elección y cuál pasaste por alto?`;
     }
-    if (p.tipo === 'indicaciones') {
+    if (esMarcar(p)) {
+      const est = p.tipo === 'estudios';
       const marc = arr(resp.opciones);
       const dan = ops.filter((o) => o.valor === 'danina' && marc.includes(o.id)).map((o) => cita(o.texto, 70));
       const falt = ops.filter((o) => o.valor === 'indicada' && !marc.includes(o.id)).map((o) => cita(o.texto, 70));
       const inn = ops.filter((o) => (o.valor || 'innecesaria') === 'innecesaria' && marc.includes(o.id)).map((o) => cita(o.texto, 70));
       const partes = [];
-      if (dan.length) partes.push(`indicaste ${dan.join(' y ')}, que dañaría al paciente`);
+      if (dan.length) partes.push(est ? `pediste ${dan.join(' y ')}, que expone al paciente a un riesgo` : `indicaste ${dan.join(' y ')}, que dañaría al paciente`);
       if (falt.length) partes.push(`omitiste ${falt.join(' y ')}`);
-      if (inn.length) partes.push(`agregaste ${inn.join(' y ')}, que no era necesario`);
+      if (inn.length) partes.push(`agregaste ${inn.join(' y ')}, que no aportaba nada en ese momento`);
+      if (est) return `${donde}, al elegir los estudios, ${partes.join('; ')}. ¿Qué pregunta clínica querías responder con lo que pediste, y qué te llevó a pedir de más o de menos?`;
       return `${donde}, en la hoja de indicaciones, ${partes.join('; ')}. ¿Qué te faltó revisar del paciente o del fármaco al escribir tus indicaciones?`;
     }
     if (p.tipo === 'priorizacion') {
@@ -268,13 +296,14 @@
 
     htmlTextoLibre(e) {
       const tl = e.texto_libre;
-      const nombre = tl.tipo === 'plan' ? 'plan terapéutico' : 'hipótesis diagnóstica';
+      const info = infoTL(tl.tipo);
+      const nombre = info.nombre;
       if (tl.respuesta != null) {
         return `<div class="texto-libre hecho"><p class="tl-etiqueta">Tu ${nombre}</p><p class="tl-texto">${esc(tl.respuesta)}</p></div>`;
       }
       if (this.modo === 'revision') return `<div class="texto-libre hecho"><p class="tl-etiqueta">Sin registrar todavía.</p></div>`;
       const id = 'tl-' + e.id;
-      return `<div class="texto-libre"><label for="${esc(id)}">${esc(tl.indicacion || (tl.tipo === 'plan' ? 'Antes de ver las opciones, escribe tu plan terapéutico.' : 'Antes de ver las opciones, escribe tu hipótesis diagnóstica.'))}</label>
+      return `<div class="texto-libre"><label for="${esc(id)}">${esc(tl.indicacion || info.indicacion)}</label>
         <textarea id="${esc(id)}" rows="3" data-borrador="${esc(id)}" maxlength="2000">${esc(this.borradores[id] || '')}</textarea>
         <div class="preg-pie"><p class="nota">No se califica; lo usarás en tu reflexión final.</p>
         <button class="btn btn-primario" type="button" data-texto="${esc(e.id)}">Registrar mi ${nombre}</button></div>
@@ -282,14 +311,33 @@
     }
 
     htmlPregunta(p) {
-      const cab = `<div class="preg-cab"><span class="chip ${esTerapia(p) ? 'chip-terapia' : 'chip-primario'}">${esc(TIPOS_PREGUNTA[p.tipo] || '')}</span><span class="chip">${esc(DOMINIOS[p.dominio] || '')}</span></div>`;
+      const cab = `<div class="preg-cab"><span class="chip ${esTerapia(p) ? 'chip-terapia' : 'chip-primario'}">${esc(TIPOS_PREGUNTA[p.tipo] || '')}</span><span class="chip">${esc(nombreDominio(p.dominio))}</span></div>`;
       const enun = `<p class="preg-enunciado">${linea(p.enunciado)}</p>`;
       if (p.contestada) return `<div class="pregunta contestada" id="preg-${esc(p.id)}">${cab}${enun}${this.htmlRetro(p)}</div>`;
       if (this.modo === 'revision') return `<div class="pregunta" id="preg-${esc(p.id)}">${cab}${enun}<p class="nota">Sin responder todavía.</p></div>`;
-      return `<div class="pregunta" id="preg-${esc(p.id)}">${cab}${enun}${this.htmlFormulario(p)}
+      return `<div class="pregunta" id="preg-${esc(p.id)}">${cab}${enun}${this.htmlFormulario(p)}${this.htmlConfianza(p)}
         <div class="preg-pie"><p class="nota">Tu primera respuesta es la que cuenta.</p>
         <button class="btn btn-primario" type="button" data-responder="${esc(p.id)}">Responder</button></div>
         <p class="error-preg" data-error="preg-${esc(p.id)}" hidden></p></div>`;
+    }
+
+    pideConfianza() { return !!(this.vista && this.vista.ajustes && this.vista.ajustes.confianza); }
+
+    htmlConfianza(p) {
+      if (!this.pideConfianza()) return '';
+      const b = String(this.borradores['conf:' + p.id] || '');
+      return `<div class="confianza" role="radiogroup" aria-labelledby="ct-${esc(p.id)}"><p id="ct-${esc(p.id)}">¿Cuánta seguridad tienes en tu respuesta?</p><div class="confianza-ops">
+        ${[1, 2, 3].map((n) => `<label><input type="radio" name="c-${esc(p.id)}" value="${n}" data-conf="${esc(p.id)}" ${b === String(n) ? 'checked' : ''}><span>${CONFIANZA[n]}</span></label>`).join('')}</div></div>`;
+    }
+
+    notaConfianza(p) {
+      const c = Number((p.respuesta || {}).confianza);
+      if (!c) return '';
+      const s = Number((p.resultado || {}).puntaje || 0);
+      let extra = '';
+      if (c === 3 && s < 1) extra = ' Tenías mucha seguridad y no acertaste del todo: revisa en qué se apoyaba.';
+      else if (c === 1 && s >= 1) extra = ' Acertaste aunque dudabas: ¿qué sabías sin saber que lo sabías?';
+      return `<p class="nota" style="margin:-6px 0 14px">Tu seguridad: ${esc(CONFIANZA_CORTA[c] || c)}.${extra}</p>`;
     }
 
     htmlFormulario(p) {
@@ -299,9 +347,12 @@
           <input type="radio" name="r-${esc(p.id)}" value="${esc(o.id)}" data-preg="${esc(p.id)}" ${b === o.id ? 'checked' : ''}>
           <span class="opcion-letra">${letra(i)}</span><span>${linea(o.texto)}</span></label>`).join('')}</div>`;
       }
-      if (p.tipo === 'indicaciones') {
+      if (esMarcar(p)) {
         const sel = Array.isArray(b) ? b : [];
-        return `<p class="nota" style="margin-bottom:10px">Marca todas las que indicarías.</p><div class="opciones">${arr(p.opciones).map((o) => `<label class="opcion">
+        const guia = p.tipo === 'estudios'
+          ? 'Marca todos los estudios que solicitarías en este momento. Pedir de más también tiene costo.'
+          : 'Marca todas las que indicarías.';
+        return `<p class="nota" style="margin-bottom:10px">${esc(guia)}</p><div class="opciones">${arr(p.opciones).map((o) => `<label class="opcion">
           <input type="checkbox" value="${esc(o.id)}" data-preg="${esc(p.id)}" ${sel.includes(o.id) ? 'checked' : ''}>
           <span class="opcion-letra"></span><span>${linea(o.texto)}</span></label>`).join('')}</div>`;
       }
@@ -332,7 +383,7 @@
       if (d.n < 2) return '';
       const c = (d.opciones || {})[opcionId] || 0;
       const pc = Math.round(100 * c / d.n);
-      return `<div class="dist"><span class="dist-barra"><i style="width:${pc}%"></i></span><span>${pc}% del grupo ${marcadas ? 'la indicó' : 'la eligió'}</span></div>`;
+      return `<div class="dist"><span class="dist-barra"><i style="width:${pc}%"></i></span><span>${pc}% del grupo ${p.tipo === 'estudios' ? 'lo pidió' : (marcadas ? 'la indicó' : 'la eligió')}</span></div>`;
     }
 
     notaPrimero(p) {
@@ -360,19 +411,19 @@
           if (elegida) cons = this.htmlConsecuencia(o.consecuencia);
           return `<li class="retro-op v-${esc(o.valor || 'suboptima')} ${elegida ? 'elegida' : ''}">
             <div class="retro-op-cab"><span class="opcion-letra">${letra(i)}</span><span class="retro-op-texto">${linea(o.texto)}</span>
-            <span class="chip chip-${esc(o.valor || 'suboptima')}">${VALORES[o.valor] || 'Subóptima'}</span>${elegida ? '<span class="tu-eleccion">Tu elección</span>' : ''}</div>
+            <span class="chip chip-${esc(o.valor || 'suboptima')}">${esc(etiquetaValor(p, o.valor))}</span>${elegida ? '<span class="tu-eleccion">Tu elección</span>' : ''}</div>
             ${o.justificacion ? `<p>${linea(o.justificacion)}</p>` : ''}${o.referencia ? `<p class="ref">${esc(o.referencia)}</p>` : ''}
             ${this.htmlDist(p, o.id)}</li>`;
         }).join('') + '</ul>' + this.notaPrimero(p);
-      } else if (p.tipo === 'indicaciones') {
+      } else if (esMarcar(p)) {
         const marc = arr(resp.opciones);
         h += '<ul class="retro-lista">' + arr(p.opciones).map((o) => {
           const m = marc.includes(o.id);
           const val = o.valor || 'innecesaria';
           if (m && o.consecuencia) cons += this.htmlConsecuencia(o.consecuencia);
           return `<li class="retro-op v-${esc(val)} ${m ? 'elegida' : ''}">
-            <div class="retro-op-cab"><span class="retro-op-texto">${linea(o.texto)}</span><span class="chip chip-${esc(val)}">${VALORES[val]}</span>
-            <span class="tu-eleccion">${m ? 'La indicaste' : (val === 'indicada' ? 'No la indicaste' : '')}</span></div>
+            <div class="retro-op-cab"><span class="retro-op-texto">${linea(o.texto)}</span><span class="chip chip-${esc(val)}">${esc(etiquetaValor(p, val))}</span>
+            <span class="tu-eleccion">${m ? (p.tipo === 'estudios' ? 'Lo pediste' : 'La indicaste') : (val === 'indicada' ? (p.tipo === 'estudios' ? 'No lo pediste' : 'No la indicaste') : '')}</span></div>
             ${o.justificacion ? `<p>${linea(o.justificacion)}</p>` : ''}${o.referencia ? `<p class="ref">${esc(o.referencia)}</p>` : ''}
             ${this.htmlDist(p, o.id, true)}</li>`;
         }).join('') + '</ul>' + this.notaPrimero(p);
@@ -392,7 +443,7 @@
         if (r.danina) cons = this.htmlConsecuencia(d.consecuencia);
         h += this.htmlDist(p, null);
       }
-      h = banner + cons + h;
+      h = banner + this.notaConfianza(p) + cons + h;
       if (p.explicacion || p.referencia) {
         h += `<div class="explicacion"><h4>Para recordar</h4>${parrafos(p.explicacion)}${p.referencia ? `<p class="ref">${esc(p.referencia)}</p>` : ''}</div>`;
       }
@@ -421,6 +472,8 @@
       if (c.diagnostico) h += `<h3>Diagnóstico final</h3><div class="dx-final">${linea(c.diagnostico)}</div>`;
       if (c.fisiopatologia) h += `<h3>Fisiopatología</h3><div class="texto">${parrafos(c.fisiopatologia)}</div>`;
       if (c.plan) h += `<h3>Plan terapéutico</h3><div class="texto">${parrafos(c.plan)}</div>`;
+      if (c.epilogo) h += `<h3>Qué pasó después</h3><div class="texto">${parrafos(c.epilogo)}</div>`;
+      if (arr(c.puntos_clave).length) h += `<h3>Puntos clave</h3><ul class="lista-clave">${arr(c.puntos_clave).map((x) => `<li>${linea(x)}</li>`).join('')}</ul>`;
       if (arr(c.puntos_diagnosticos).length || arr(c.puntos_terapeuticos).length) {
         h += `<div class="puntos-clave">
           ${arr(c.puntos_diagnosticos).length ? `<div><h3>Puntos clave diagnósticos</h3><ul>${arr(c.puntos_diagnosticos).map((x) => `<li>${linea(x)}</li>`).join('')}</ul></div>` : ''}
@@ -430,16 +483,42 @@
       h += '</section>';
 
       // Desempeño
-      const doms = Object.entries(cal.por_dominio || {}).sort((a, b) => Object.keys(DOMINIOS).indexOf(a[0]) - Object.keys(DOMINIOS).indexOf(b[0]));
+      const orden = [];
+      arr(v.etapas).forEach((e) => arr(e.preguntas).forEach((p) => { const d = p.dominio || 'diagnostico'; if (!orden.includes(d)) orden.push(d); }));
+      const ix = (d) => { const i = orden.indexOf(d); return i < 0 ? 999 : i; };
+      const doms = Object.entries(cal.por_dominio || {}).sort((a, b) => ix(a[0]) - ix(b[0]));
       const daninas = [];
       arr(v.etapas).forEach((e) => arr(e.preguntas).forEach((p) => { if (p.resultado && p.resultado.danina) daninas.push({ e, p }); }));
       h += `<section class="desempeno" id="desempeno"><h2>${this.modo === 'revision' ? 'Desempeño' : 'Tu desempeño'}</h2>
         <div class="puntaje"><b>${num(cal.puntaje)}</b><span>de 100</span></div>
-        <div class="dominios">${doms.map(([d, x]) => `<div class="dominio"><span>${esc(DOMINIOS[d] || d)}</span><span class="dominio-barra"><i style="width:${Math.max(0, Math.min(100, x.porcentaje))}%"></i></span><b>${num(x.porcentaje, 0)}%</b></div>`).join('')}</div>
+        <div class="dominios">${doms.map(([d, x]) => `<div class="dominio"><span>${esc(nombreDominio(d))}</span><span class="dominio-barra"><i style="width:${Math.max(0, Math.min(100, x.porcentaje))}%"></i></span><b>${num(x.porcentaje, 0)}%</b></div>`).join('')}</div>
         ${daninas.length ? `<div class="alertas"><h3>${daninas.length === 1 ? 'Una decisión habría dañado al paciente' : `${daninas.length} decisiones habrían dañado al paciente`}</h3><ul>${daninas.map(({ e, p }) => `<li><a href="#preg-${esc(p.id)}">Etapa ${e.numero}: ${esc(corto(p.enunciado, 90))}</a></li>`).join('')}</ul></div>` : ''}
-        </section>`;
+        ${this.htmlCalibracion(v)}</section>`;
       h += this.htmlReflexion(v);
       return h;
+    }
+
+    htmlCalibracion(v) {
+      const filas = [];
+      arr(v.etapas).forEach((e) => arr(e.preguntas).forEach((p) => {
+        const c = Number((p.respuesta || {}).confianza);
+        if (p.contestada && c) filas.push({ e, p, c, s: Number((p.resultado || {}).puntaje || 0) });
+      }));
+      if (!filas.length) return '';
+      const su = this.modo === 'revision';
+      const resumen = [3, 2, 1].map((n) => {
+        const g = filas.filter((f) => f.c === n);
+        if (!g.length) return '';
+        const ok = g.filter((f) => f.s >= 1).length;
+        const prom = Math.round(100 * g.reduce((a, f) => a + f.s, 0) / g.length);
+        return `<tr><td>${CONFIANZA_CORTA[n]} seguridad</td><td class="num">${g.length}</td><td class="num">${ok}</td><td class="num">${prom}%</td></tr>`;
+      }).join('');
+      const marca = (f) => (f.c === 3 && f.s < 1 ? ' class="desajuste"' : (f.c === 1 && f.s >= 1 ? ' class="sorpresa"' : ''));
+      const detalle = filas.map((f) => `<tr${marca(f)}><td><a href="#preg-${esc(f.p.id)}">Etapa ${f.e.numero}</a>: ${esc(corto(f.p.enunciado, 80))}</td><td>${CONFIANZA_CORTA[f.c]}</td><td class="num">${Math.round(100 * f.s)}%</td></tr>`).join('');
+      return `<div class="calibracion" id="calibracion"><h3>${su ? 'Su seguridad frente a sus resultados' : 'Tu seguridad frente a tus resultados'}</h3>
+        <div class="tabla-envoltura"><table class="tabla"><thead><tr><th>Seguridad al responder</th><th class="num">Preguntas</th><th class="num">Correctas</th><th class="num">Puntaje promedio</th></tr></thead><tbody>${resumen}</tbody></table></div>
+        <details><summary>Ver pregunta por pregunta</summary><div class="tabla-envoltura"><table class="tabla"><thead><tr><th>Pregunta</th><th>Seguridad</th><th class="num">Puntaje</th></tr></thead><tbody>${detalle}</tbody></table></div>
+        <p class="nota">En rojo: mucha seguridad sin acierto completo. En verde: acierto completo con poca seguridad.</p></details></div>`;
     }
 
     htmlReflexion(v) {
@@ -447,7 +526,7 @@
       const base = construirReflexion(v);
       let h = `<section class="reflexion-sec" id="reflexion"><h2>${this.modo === 'revision' ? 'Reflexión del alumno' : 'Tu reflexión'}</h2>`;
 
-      const mostrarRecorrido = () => base.textos.length ? `<h3>Tu recorrido</h3><ul class="recorrido">${base.textos.map((t) => `<li><small>Etapa ${t.etapa.numero}, ${t.tipo === 'plan' ? 'tu plan' : 'tu hipótesis'}</small>${esc(t.texto)}</li>`).join('')}</ul>` : '';
+      const mostrarRecorrido = () => base.textos.length ? `<h3>Tu recorrido</h3><ul class="recorrido">${base.textos.map((t) => `<li><small>Etapa ${t.etapa.numero}, ${infoTL(t.tipo).tu}</small>${esc(t.texto)}</li>`).join('')}</ul>` : '';
 
       if (rf && !this.editandoReflexion) {
         const c = rf.contenido || {};
@@ -468,8 +547,13 @@
       const prev = (rf && rf.contenido) || {};
       const prevItem = (pid) => arr(prev.items).find((x) => x.pregunta_id === pid) || {};
       const prevGen = (txt) => (arr(prev.generales).find((x) => x.prompt === txt) || {}).texto || '';
-      h += `<p class="texto">Antes de cerrar, revisa lo que pensaste en cada momento y dónde te equivocaste. Esto no cambia tu puntaje: sirve para que entiendas tu propio razonamiento.</p>`;
+      h += `<p class="texto">Antes de cerrar, revisa lo que pensaste en cada momento${base.conErrores ? ' y dónde te equivocaste' : ' del caso'}. Esto no cambia tu puntaje: sirve para que entiendas tu propio razonamiento.</p>`;
       h += mostrarRecorrido();
+      const hayCalibracion = arr(v.etapas).some((e) => arr(e.preguntas).some((p) => (p.respuesta || {}).confianza));
+      if (!base.conErrores && !hayCalibracion && base.revisar.length) {
+        h += `<h3>Preguntas para revisar</h3><ul class="recorrido">${base.revisar.map(({ p, e, r }) => `<li><small>Etapa ${e.numero}, ${Math.round(100 * (r.puntaje || 0))}%</small><a href="#preg-${esc(p.id)}">${esc(corto(p.enunciado, 110))}</a></li>`).join('')}</ul>`;
+      }
+      if (hayCalibracion && !base.items.length) h += '<p class="nota" style="margin-top:12px">Para responder, apóyate en tu recorrido, en tu desempeño por nivel y en la tabla de tu seguridad frente a tus resultados.</p>';
       base.items.forEach((it, i) => {
         const opciones = esTerapia(it.p) ? ERRORES_TX : ERRORES_DX;
         const pv = prevItem(it.p.id);
@@ -492,6 +576,7 @@
     alEscribir(ev) {
       const t = ev.target;
       if (t.dataset.borrador) { this.borradores[t.dataset.borrador] = t.value; return; }
+      if (t.dataset.conf) { this.borradores['conf:' + t.dataset.conf] = t.value; return; }
       const pid = t.dataset.preg;
       if (!pid) return;
       if (t.type === 'radio') this.borradores[pid] = t.value;
@@ -547,6 +632,11 @@
         const pid = b.dataset.responder; const p = this.buscarPregunta(pid);
         const resp = this.armarRespuesta(p);
         if (resp.error) return this.mostrarError('preg-' + pid, resp.error);
+        if (this.pideConfianza()) {
+          const c = Number(this.borradores['conf:' + pid]);
+          if (!c) return this.mostrarError('preg-' + pid, 'Indica cuánta seguridad tienes antes de responder.');
+          resp.valor.confianza = c;
+        }
         await this.accion(b, () => this.motor.responder(pid, resp.valor), 'preg-' + pid);
         return;
       }
@@ -583,7 +673,7 @@
     armarRespuesta(p) {
       const b = this.borradores[p.id];
       if (p.tipo === 'unica' || p.tipo === 'monitoreo') return b ? { valor: { opcion: b } } : { error: 'Elige una opción antes de responder.' };
-      if (p.tipo === 'indicaciones') return arr(b).length ? { valor: { opciones: arr(b) } } : { error: 'Marca al menos una indicación antes de responder.' };
+      if (esMarcar(p)) return arr(b).length ? { valor: { opciones: arr(b) } } : { error: p.tipo === 'estudios' ? 'Marca al menos un estudio antes de responder.' : 'Marca al menos una indicación antes de responder.' };
       if (p.tipo === 'priorizacion') return { valor: { orden: arr(b).length ? b : arr(p.elementos).map((x) => x.id) } };
       if (p.tipo === 'dosis') {
         const t = String(b || '').trim().replace(',', '.');
@@ -617,6 +707,6 @@
   window.CC = {
     sb, configurado, rpc, mensajeError, esc, linea, parrafos, corto, num, fecha, arr, toast,
     TIPOS_ETAPA, DOMINIOS, TIPOS_PREGUNTA, VALORES, ERRORES, ERRORES_DX, ERRORES_TX,
-    construirReflexion, Reproductor
+    TEXTO_LIBRE, CONFIANZA, nombreDominio, etiquetaValor, construirReflexion, Reproductor
   };
 })();
