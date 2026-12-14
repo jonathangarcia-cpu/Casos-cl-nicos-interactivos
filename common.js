@@ -218,6 +218,11 @@
       this.el.addEventListener('click', (ev) => this.alClic(ev));
       this.el.addEventListener('input', (ev) => this.alEscribir(ev));
       this.el.addEventListener('change', (ev) => this.alEscribir(ev));
+      // Recuerda si el alumno abrió o cerró los antecedentes, aunque la página se vuelva a pintar
+      this.el.addEventListener('click', (ev) => {
+        const s = ev.target.closest && ev.target.closest('.ficha-antecedentes > summary');
+        if (s) this.antecedentesAbierto = !s.parentElement.open;
+      });
     }
 
     async iniciar() {
@@ -254,11 +259,13 @@
       etapas.forEach((e, i) => { html += this.htmlEtapa(e, i === etapas.length - 1 && !v.completo, etapas[i + 1]); });
       if (v.completo) html += this.htmlCierre(v);
       html += '</div>';
-      html += this.htmlFicha(v.paciente || {}, ultima, nuevas && this.etapasVistas > 0);
+      const mon = this.datosMonitor(v);
+      html += this.htmlFicha(v.paciente || {}, ultima, nuevas && this.etapasVistas > 0, mon);
       html += '</div>';
-      html += `<button class="btn ficha-boton" type="button" data-ficha="abrir">Ficha del paciente${nuevas && this.etapasVistas > 0 ? '<span class="punto" aria-label="con cambios"></span>' : ''}</button>`;
+      html += `<button class="btn ficha-boton${mon ? ' con-monitor' : ''}" type="button" data-ficha="abrir">${mon ? this.htmlMiniMonitor(mon) : 'Ficha del paciente'}${nuevas && this.etapasVistas > 0 ? '<span class="punto" aria-label="con cambios"></span>' : ''}</button>`;
       this.el.innerHTML = html;
       this.etapasVistas = etapas.length;
+      if (mon) this.montarMonitor(mon, ultima);
 
       if (foco) {
         const f = this.el.querySelector('#' + CSS.escape(foco));
@@ -450,16 +457,50 @@
       return h;
     }
 
-    htmlFicha(pac, ultima, animar) {
+    // Datos para el monitor animado; null si el caso no trae signos que dibujar
+    datosMonitor(v) {
+      const M = window.CCMonitor;
+      if (!M) return null;
+      const { datos, otros } = M.leerVitales(arr((v.paciente || {}).vitales));
+      if (!datos.fc && !datos.spo2 && !datos.ta) return null;
+      return { datos, otros, ecg: M.leerECG(v.etapas, datos) };
+    }
+
+    montarMonitor(mon, ultima) {
+      const hueco = this.el.querySelector('.monitor-hueco');
+      if (!hueco) return;
+      if (!this.monitor) this.monitor = new window.CCMonitor.Monitor();
+      hueco.replaceWith(this.monitor.el);
+      this.monitor.etapaActual = ultima;
+      this.monitor.actualizar(mon.datos, mon.ecg);
+    }
+
+    htmlMiniMonitor(mon) {
+      const d = mon.datos;
+      const sinPulso = mon.ecg.ritmo === 'fv' || mon.ecg.ritmo === 'asistolia';
+      const partes = [];
+      if (d.fc || sinPulso) partes.push(`<span class="mini-fc${d.fc && (d.fc.alerta || d.fc.v > 120 || d.fc.v < 50) || sinPulso ? ' alarma' : ''}"><i aria-hidden="true">♥</i>${sinPulso ? '---' : esc(Math.round(d.fc.v))}</span>`);
+      if (d.spo2 && !sinPulso) partes.push(`<span class="mini-spo2${d.spo2.alerta || d.spo2.v < 90 ? ' alarma' : ''}">SpO₂ ${esc(Math.round(d.spo2.v))}</span>`);
+      if (d.ta) partes.push(`<span class="mini-ta${d.ta.alerta || (d.pam && d.pam.v < 65) ? ' alarma' : ''}">${esc(d.ta.sis)}/${esc(d.ta.dia)}</span>`);
+      return `<span class="mini-monitor" aria-label="Monitor y ficha del paciente">${partes.join('')}</span>`;
+    }
+
+    htmlFicha(pac, ultima, animar, mon) {
       const marca = (x) => (x.etapa && x.etapa === ultima ? ' nuevo' + (animar ? ' recien' : '') : '');
-      const vit = arr(pac.vitales);
+      const vit = mon ? mon.otros : arr(pac.vitales);
       const labs = arr(pac.labs);
       const meds = arr(pac.medicamentos);
-      return `<aside class="ficha" id="ficha" aria-label="Ficha del paciente"><div class="ficha-papel">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2>Ficha del paciente</h2>
+      const tarjetas = (lista) => `<dl class="vitales">${lista.map((x) => `<div class="vital${x.alerta ? ' alerta' : ''}${marca(x)}"><dt>${esc(x.nombre)}</dt><dd>${esc(x.valor)}<small>${esc(x.unidad || '')}</small></dd></div>`).join('')}</dl>`;
+      const desc = pac.descripcion
+        ? (mon ? `<details class="ficha-antecedentes"${(this.antecedentesAbierto ?? this.etapasVistas <= 1) ? ' open' : ''}><summary>Antecedentes y presentación</summary><p class="ficha-desc">${linea(pac.descripcion)}</p></details>`
+          : `<p class="ficha-desc">${linea(pac.descripcion)}</p>`)
+        : '';
+      return `<aside class="ficha${mon ? ' con-monitor' : ''}" id="ficha" aria-label="Ficha del paciente"><div class="ficha-papel">
+        <div class="ficha-titulo"><h2>${mon ? 'Paciente' : 'Ficha del paciente'}</h2>
         <button class="btn btn-chico ficha-cerrar" type="button" data-ficha="cerrar">Cerrar</button></div>
-        ${pac.descripcion ? `<p class="ficha-desc">${linea(pac.descripcion)}</p>` : ''}
-        ${vit.length ? `<h3>Signos vitales</h3><dl class="vitales">${vit.map((x) => `<div class="vital${x.alerta ? ' alerta' : ''}${marca(x)}"><dt>${esc(x.nombre)}</dt><dd>${esc(x.valor)}<small>${esc(x.unidad || '')}</small></dd></div>`).join('')}</dl>` : ''}
+        ${mon ? '<div class="monitor-hueco"></div>' : ''}
+        ${desc}
+        ${vit.length ? `<h3>${mon ? 'Otros parámetros' : 'Signos vitales'}</h3>${tarjetas(vit)}` : ''}
         ${labs.length ? `<h3>Laboratorio y estudios</h3><table class="labs"><tbody>${labs.map((x) => `<tr class="${x.alerta ? 'alerta' : ''}${marca(x)}"><td>${esc(x.nombre)}${x.ref ? `<small>${esc(x.ref)}</small>` : ''}</td><td>${esc(x.valor)} <small style="display:inline">${esc(x.unidad || '')}</small></td></tr>`).join('')}</tbody></table>` : ''}
         ${meds.length ? `<h3>Medicamentos activos</h3><ul class="meds">${meds.map((m) => `<li class="${pac.medicamentos_etapa === ultima && ultima > 0 ? 'nuevo' + (animar ? ' recien' : '') : ''}">${linea(m)}</li>`).join('')}</ul>` : ''}
       </div></aside>`;

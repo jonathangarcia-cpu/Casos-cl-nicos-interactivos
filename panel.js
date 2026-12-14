@@ -472,6 +472,10 @@
       <h3>Resultados de esta etapa</h3>
       <p class="ayuda">Aparecen como tabla en la etapa y actualizan la ficha del paciente. Si repites un nombre (por ejemplo Potasio), se reemplaza el valor anterior.</p>
       <p style="font-weight:600;margin:12px 0 6px">Signos vitales</p>${filasEditor(`${P}.ficha.vitales`, false)}
+      <div class="fila-2" style="margin-top:12px">
+        ${selector('Ritmo en el monitor', `${P}.ficha.monitor.ritmo`, { '': i === 0 ? 'Sinusal (o FA si la FC dice «irregular»)' : 'Sin cambio', sinusal: 'Sinusal', fa: 'Fibrilación auricular', flutter: 'Flutter auricular', tv: 'Taquicardia ventricular', fv: 'Fibrilación ventricular', asistolia: 'Asistolia' })}
+        ${selector('Trazo del ECG', `${P}.ficha.monitor.ecg`, { '': i === 0 ? 'Normal' : 'Sin cambio', ninguna: 'Normal', st_elevado: 'ST elevado', st_deprimido: 'ST deprimido', t_picudas: 'T picudas', t_invertidas: 'T invertidas', qrs_ancho: 'QRS ancho' })}</div>
+      <p class="ayuda">El monitor animado usa FC, TA, PAM, FR, SpO₂ y temperatura; los demás signos aparecen en «Otros parámetros». El ritmo y el trazo se mantienen en las etapas siguientes hasta que otra etapa los cambie.</p>
       <p style="font-weight:600;margin:16px 0 6px">Laboratorio y estudios</p>${filasEditor(`${P}.ficha.labs`, true)}
       <label class="check" style="margin-top:16px"><input type="checkbox" data-toggle="${P}.ficha.medicamentos" data-def="[]" ${medsOn ? 'checked' : ''}>Esta etapa cambia los medicamentos activos</label>
       ${medsOn ? lineas('Medicamentos activos a partir de esta etapa', `${P}.ficha.medicamentos`, 'Reemplaza la lista completa. Uno por línea.') : ''}

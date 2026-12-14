@@ -13,6 +13,7 @@ Plataforma de casos clínicos interactivos, estilo NEJM Interactive Medical Case
 |---|---|
 | `supabase.sql` | Esquema completo, RLS, funciones y bucket. Idempotente: se puede volver a ejecutar sin perder datos |
 | `common.js` | Conexión, utilidades, etiquetas, generación de la reflexión y la clase `Reproductor`, que pinta el caso para el alumno, la vista previa y la revisión del docente |
+| `monitor.js` | Monitor de signos vitales animado (ECG, pletismografía, respiración, PANI, temperatura). Lee `paciente.vitales` ya acumulados y el ritmo de `etapas[].ficha.monitor`; no consulta al servidor |
 | `alumno.js` + `index.html` | Entrada con clave de grupo, código y PIN; lista de casos; reproductor |
 | `panel.js` + `panel.html` | Panel docente: casos, editor por etapas, grupos, resultados, retroalimentación, CSV |
 | `styles.css` | Estilos compartidos, con modo oscuro por `prefers-color-scheme` |
@@ -55,7 +56,8 @@ Plataforma de casos clínicos interactivos, estilo NEJM Interactive Medical Case
     "tipo": "presentacion | historia | exploracion | estudios | diagnostico | terapeutica | evolucion | desenlace",
     "titulo": "…", "texto": "Párrafos separados por línea en blanco; **negritas**; líneas con guion = lista",
     "imagenes": [{ "url": "https://…", "pie": "…" }],
-    "ficha": { "vitales": [], "labs": [], "medicamentos": ["opcional: reemplaza la lista completa"] },
+    "ficha": { "vitales": [], "labs": [], "medicamentos": ["opcional: reemplaza la lista completa"],
+               "monitor": { "ritmo": "sinusal | fa | flutter | tv | fv | asistolia", "ecg": "ninguna | st_elevado | st_deprimido | t_picudas | t_invertidas | qrs_ancho" } },
     "texto_libre": { "tipo": "hipotesis | plan | prediccion | explicacion", "indicacion": "…" },
     "preguntas": [ … ]
   }],
@@ -68,6 +70,8 @@ Plataforma de casos clínicos interactivos, estilo NEJM Interactive Medical Case
 ```
 
 En `ficha`, una fila con el mismo `nombre` que una existente la reemplaza; si no existe, se agrega.
+
+El monitor reconoce por nombre FC, TA/PA, PAM, FR, SpO₂/SatO₂ y Temp.; el resto de los signos va a «Otros parámetros». `ficha.monitor` se hereda a las etapas siguientes hasta que otra lo cambie (vacío = sin cambio). Sin ritmo indicado se usa sinusal, o FA si la unidad de la FC dice «irregular». El monitor solo aparece si hay FC, SpO₂ o TA. `cc_merge_ficha` no copia `monitor` a `paciente`, por eso se lee de las etapas visibles.
 
 `dominios` define los niveles del desglose del puntaje; si falta, se usan los cuatro de clínica. `ajustes.confianza` pide al alumno declarar su seguridad antes de cada respuesta, que se guarda dentro de `respuestas.respuesta.confianza` y alimenta la tabla de calibración. `cierre.reflexion` sustituye las preguntas automáticas; con `reflexion_errores: false` no se agregan las preguntas sobre errores, y con `true` sí. Si `reflexion_errores` no viene, se agregan solo cuando el caso no trae preguntas propias (así se comportaban los casos anteriores al 7 de diciembre). Sin preguntas de error no se pide el tipo de error, y el resumen "errores que reconocen" de Resultados queda vacío para ese caso.
 
