@@ -17,6 +17,7 @@ Plataforma de casos clínicos interactivos, estilo NEJM Interactive Medical Case
 | `panel.js` + `panel.html` | Panel docente: casos, editor por etapas, grupos, resultados, retroalimentación, CSV |
 | `styles.css` | Estilos compartidos, con modo oscuro por `prefers-color-scheme` |
 | `config.js` | URL y clave pública de Supabase. Nunca pongas aquí la clave `service_role` |
+| `vercel.json` | Encabezados de seguridad. `panel.html` no se puede incrustar en otra página; `index.html` sí (Moodle la incrusta), así que no le pongas `X-Frame-Options` |
 | `casos/*.json` | Casos listos para importar desde el panel |
 | `actualizaciones/*.sql` | Parches idempotentes para instalaciones anteriores; uno por cambio de esquema |
 
@@ -31,6 +32,8 @@ Plataforma de casos clínicos interactivos, estilo NEJM Interactive Medical Case
 7. Un caso avanza siempre por el camino correcto. Una opción equivocada puede mostrar una `consecuencia`, pero después el caso continúa igual para todos, para que los resultados sean comparables.
 8. Al cambiar `supabase.sql`, mantenlo idempotente (`create or replace`, `if not exists`, `drop policy if exists`) y recuerda los `grant execute` explícitos al final: la sección 7 revoca todo por defecto.
 9. **El orden de las opciones se mezcla en SQL.** `cc_mezclar(pregunta, titulo_del_caso)` ordena las opciones de `unica`, `monitoreo`, `indicaciones` y `estudios` por `md5(titulo|id_pregunta|id_opcion)`. `cc_vista` la aplica antes y después de contestar y `cc_estadisticas` también, para que el alumno, la vista previa y las estadísticas vean el mismo orden (y la misma letra). El editor conserva el orden del autor. La priorización se mezcla aparte en `cc_sanear`.
+
+10. **Seguridad en la página.** Todo texto que venga de un alumno (nombre, código, textos, reflexión) se pinta con `esc()`. La sesión del alumno en `localStorage` caduca tras 3 horas sin actividad (`alumno.js`). El CSV antepone `'` a las celdas de texto que empiezan con `= + - @` para que Excel no las ejecute como fórmula.
 
 ## Formato de un caso (`casos.contenido`)
 

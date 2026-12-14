@@ -5,10 +5,32 @@
   const app = document.getElementById('app');
   const nav = document.getElementById('nav');
   const SES = 'cc_sesion_alumno';
-  const leer = () => { try { return JSON.parse(localStorage.getItem(SES)); } catch (e) { return null; } };
-  const guardar = (s) => { try { localStorage.setItem(SES, JSON.stringify(s)); } catch (e) { /* sin almacenamiento */ } };
+  // La sesión se cierra sola tras 3 horas sin actividad (computadoras compartidas)
+  const INACTIVIDAD_MS = 3 * 60 * 60 * 1000;
   const borrar = () => { try { localStorage.removeItem(SES); } catch (e) { /* nada */ } };
+  const leer = () => {
+    try {
+      const s = JSON.parse(localStorage.getItem(SES));
+      if (!s || !s.token) return null;
+      if (!s.ultimo || Date.now() - s.ultimo > INACTIVIDAD_MS) { borrar(); return null; }
+      return s;
+    } catch (e) { return null; }
+  };
+  const guardar = (s) => { try { localStorage.setItem(SES, JSON.stringify(Object.assign({}, s, { ultimo: Date.now() }))); } catch (e) { /* sin almacenamiento */ } };
   let sesion = leer();
+  // Cada interacción renueva el plazo; al volver a la pestaña se revisa si ya venció
+  const vencida = () => {
+    if (!sesion || leer()) return false;
+    salir('Tu sesión se cerró por inactividad. Vuelve a entrar con tu código y tu PIN.');
+    return true;
+  };
+  const renovar = (ev) => {
+    if (!sesion) return;
+    if (vencida()) { if (ev && ev.type === 'click') { ev.preventDefault(); ev.stopPropagation(); } return; }
+    guardar(sesion);
+  };
+  ['click', 'keydown'].forEach((t) => document.addEventListener(t, renovar, { capture: true }));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') vencida(); });
   let avisoEntrada = '';
 
   const ruta = () => location.hash.replace(/^#\/?/, '').split('/');

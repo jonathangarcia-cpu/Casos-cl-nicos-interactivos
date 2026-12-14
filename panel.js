@@ -873,7 +873,12 @@
         d.intento_id ? c.daninas : '', d.reflexion ? 'Sí' : 'No', d.retro ? 'Sí' : 'No',
         ...pregs.map((p) => (r[p.id] ? Math.round(100 * Number(r[p.id].puntaje)) + (r[p.id].danina ? ' (dañina)' : '') : ''))];
     });
-    const celda = (v) => { const s = v == null ? '' : String(v); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+    // Un texto que empiece con = + - @ se volvería fórmula en Excel; el apóstrofo lo deja como texto
+    const celda = (v) => {
+      let s = v == null ? '' : String(v);
+      if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = "'" + s;
+      return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
     const csv = '\ufeff' + [enc, ...filas].map((f) => f.map(celda).join(',')).join('\r\n');
     const caso = st.casos.find((c) => c.id === st.res.caso) || {};
     descargar(`resultados-${archivoSeguro(caso.titulo)}.csv`, csv, 'text/csv;charset=utf-8');
