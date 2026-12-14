@@ -807,7 +807,8 @@ begin
                            else public.cc_calificacion(it.contenido, public.cc_mapa_respuestas(it.id)) end,
       'reflexion', rf.intento_id is not null,
       'retro', rf.retro is not null,
-      'retro_leida', coalesce(rf.retro_leida, false))
+      'retro_leida', coalesce(rf.retro_leida, false),
+      'insignias', case when it.terminado is not null then public.cc_insignias(it.id) else '[]'::jsonb end)
       order by g.nombre, al.nombre)
     from public.alumnos al
     join public.grupos g on g.id = al.grupo_id

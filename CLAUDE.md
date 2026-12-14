@@ -18,7 +18,7 @@ Plataforma de casos clínicos interactivos, estilo NEJM Interactive Medical Case
 | `tema.js` | Modo claro u oscuro y letra grande, elegidos por el usuario y guardados en `localStorage` (`cc_apariencia`). Se carga en `<head>` y pone `data-tema` y `data-letra` en `<html>` |
 | `logo-udg.png`, `logo-cucs.png` | Escudos institucionales con fondo transparente (barra superior y pantalla de entrada) |
 | `alumno.js` + `index.html` | Entrada con clave de grupo, código y PIN; lista de casos; reproductor |
-| `panel.js` + `panel.html` | Panel docente: casos, editor por etapas, grupos, resultados, retroalimentación, CSV |
+| `panel.js` + `panel.html` | Panel docente: casos y grupos en tarjetas, editor por etapas, tablero de resultados (indicadores, distribución de puntajes, avance, promedio por nivel, insignias, alumnos que requieren atención, decisiones dañinas más frecuentes, preguntas más difíciles, tabla con búsqueda y filtros), retroalimentación, CSV. Todo se calcula en el navegador a partir de `cc_resultados` y `cc_estadisticas` |
 | `styles.css` | Estilos compartidos. Colores institucionales (azul y oro UdeG, verde CUCS). El modo oscuro se activa con `:root[data-tema="oscuro"]`, no con `prefers-color-scheme` |
 | `config.js` | URL y clave pública de Supabase. Nunca pongas aquí la clave `service_role` |
 | `vercel.json` | Encabezados de seguridad. `panel.html` no se puede incrustar en otra página; `index.html` sí (Moodle la incrusta), así que no le pongas `X-Frame-Options` |
@@ -93,7 +93,7 @@ Campos comunes de cada pregunta: `id`, `tipo`, `dominio` (uno de `dominios`, o `
 
 `momento` aparece arriba del título de la etapa y como transición breve al llegar a ella. `icono` elige el dibujo de la tarjeta en la lista del alumno; si falta, se deduce del título. `paciente.sexo` y `paciente.edad` dibujan al paciente; si faltan, se leen de la descripción («Hombre de 71 años…»). `cc_vista` devuelve `paciente_inicial` (el `paciente` del caso tal cual) para el perfil y para la tendencia de los laboratorios desde el ingreso.
 
-Las **insignias** (`sin_danos`, `calibrado`, `excelencia`, `reflexion`) las calcula `cc_insignias(intento)` en SQL y no afectan la calificación. Las devuelven `cc_mis_casos` y `cc_vista_intento`; `cc_mis_casos` también devuelve `etapa`, `total_etapas` e `icono` para la lista del alumno.
+Las **insignias** (`sin_danos`, `calibrado`, `excelencia`, `reflexion`) las calcula `cc_insignias(intento)` en SQL y no afectan la calificación. Las devuelven `cc_mis_casos`, `cc_vista_intento` y `cc_resultados` (para la tabla del panel, desde la actualización 05); `cc_mis_casos` también devuelve `etapa`, `total_etapas` e `icono` para la lista del alumno.
 
 `consecuencia` tiene la forma `{ "titulo": "Al día siguiente", "texto": "…" }`. Los `id` deben ser únicos dentro del caso (etapas y preguntas).
 

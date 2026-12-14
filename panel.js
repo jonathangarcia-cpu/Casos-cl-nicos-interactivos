@@ -218,8 +218,10 @@
   }
 
   function pintarNav() {
-    const items = [['casos', 'Casos'], ['grupos', 'Grupos'], ['resultados', 'Resultados']];
-    nav.innerHTML = items.map(([k, t]) => `<button type="button" data-ir="${k}" ${st.vista === k || (k === 'casos' && st.vista === 'editor') || (k === 'grupos' && st.vista === 'grupo') ? 'aria-current="page"' : ''}>${t}</button>`).join('') +
+    const items = [['casos', 'Casos', 'estetoscopio'], ['grupos', 'Grupos', 'casa'], ['resultados', 'Resultados', 'grafica']];
+    const ic = (n) => (window.CCIlus ? window.CCIlus.icono(n) : '');
+    nav.classList.add('nav-panel');
+    nav.innerHTML = items.map(([k, t, i]) => `<button type="button" data-ir="${k}" ${st.vista === k || (k === 'casos' && st.vista === 'editor') || (k === 'grupos' && st.vista === 'grupo') ? 'aria-current="page"' : ''}>${ic(i)}${t}</button>`).join('') +
       '<a class="enlace" href="index.html" target="_blank" rel="noopener">Página del alumno</a><button type="button" data-salir>Salir</button>';
   }
   nav.addEventListener('click', async (ev) => {
@@ -251,23 +253,33 @@
 
   async function pintarCasos() {
     app.innerHTML = '<p class="cargando">Cargando casos…</p>';
-    const casos = await cargarCasos();
-    const filas = casos.map((c) => {
+    const [casos, asign] = await Promise.all([cargarCasos(), q(sb.from('asignaciones').select('caso_id,grupo_id'))]);
+    const IL = window.CCIlus;
+    const ic = (n) => (IL ? IL.icono(n) : '');
+    const tarjetas = casos.map((c) => {
       const n = contar(c.contenido);
       const pend = validar(c.contenido).length;
-      return `<tr><td><strong>${esc(c.titulo)}</strong>${pend ? `<br><small class="alerta-texto">${pend} pendiente${pend > 1 ? 's' : ''} por completar</small>` : ''}</td>
-        <td>${esc(c.materia || '')}</td><td>${n.etapas} etapas, ${n.preguntas} preguntas</td><td>${esc(fecha(c.actualizado))}</td>
-        <td><div class="acciones">
+      const k = IL ? IL.iconoCaso(c.contenido) : '';
+      const tono = IL && IL.ICONOS_CASO[k] ? IL.ICONOS_CASO[k].tono : 'verde';
+      const grupos = asign.filter((a) => a.caso_id === c.id).length;
+      const min = c.contenido && c.contenido.tiempo_min;
+      return `<article class="caso-carta tono-${tono}">
+        <div class="carta-cab"><span class="caso-ico">${ic(k)}</span><div><small>${esc(c.materia || 'Sin materia')}</small><h2>${esc(c.titulo)}</h2></div></div>
+        <p class="caso-datos"><span>${ic('grafica')}${n.etapas} etapas</span><span>${ic('diana')}${n.preguntas} preguntas</span>${min ? `<span>${ic('reloj')}${esc(String(min))} min</span>` : ''}
+          <span>${ic('casa')}${grupos ? `${grupos} grupo${grupos > 1 ? 's' : ''}` : 'Sin asignar'}</span></p>
+        ${pend ? `<p class="alerta-texto" style="margin:0;font-size:.84rem">${ic('peligro')} ${pend} pendiente${pend > 1 ? 's' : ''} por completar</p>` : '<p class="nota" style="color:var(--optima)">' + ic('bien') + ' Listo para asignar</p>'}
+        <p class="nota">Actualizado ${esc(fecha(c.actualizado))}</p>
+        <div class="acciones">
           <button class="btn btn-chico btn-primario" data-acc="caso-editar" data-id="${c.id}">Editar</button>
           <button class="btn btn-chico" data-acc="caso-previa" data-id="${c.id}">Vista previa</button>
           <button class="btn btn-chico" data-acc="caso-duplicar" data-id="${c.id}">Duplicar</button>
           <button class="btn btn-chico" data-acc="caso-exportar" data-id="${c.id}">Exportar</button>
-          <button class="btn btn-chico btn-peligro" data-acc="caso-borrar" data-id="${c.id}">Eliminar</button></div></td></tr>`;
+          <button class="btn btn-chico btn-peligro" data-acc="caso-borrar" data-id="${c.id}">Eliminar</button></div></article>`;
     }).join('');
     app.innerHTML = `<div class="encabezado"><h1>Casos</h1><div class="acciones">
         <button class="btn" data-acc="caso-importar">Importar caso</button>
         <button class="btn btn-primario" data-acc="caso-nuevo">Nuevo caso</button></div></div>
-      ${casos.length ? `<div class="tabla-envoltura" style="max-width:none"><table class="tabla-panel"><thead><tr><th>Caso</th><th>Materia</th><th>Contenido</th><th>Actualizado</th><th></th></tr></thead><tbody>${filas}</tbody></table></div>`
+      ${casos.length ? `<div class="rejilla">${tarjetas}</div>`
         : `<div class="vacio"><p>Todavía no hay casos. Crea uno nuevo o carga el caso de demostración para conocer la plataforma.</p><button class="btn btn-primario" data-acc="caso-demo">Cargar el caso de demostración</button></div>`}`;
   }
 
@@ -642,9 +654,10 @@
           <label class="campo"><span>Nombre</span><input name="nombre" placeholder="Fisiopatología, sección D01" required></label>
           <label class="campo"><span>Clave para los alumnos</span><input name="clave" value="${claveNueva()}" required><small>Sin importar mayúsculas, espacios ni guiones.</small></label>
           <div class="campo"><button class="btn btn-primario" type="submit">Crear grupo</button></div></div></form>
-      ${grupos.length ? `<table class="tabla-panel"><thead><tr><th>Grupo</th><th>Clave</th><th>Alumnos</th><th>Casos asignados</th><th>Estado</th></tr></thead><tbody>
-        ${grupos.map((g) => `<tr class="clic" data-grupo="${g.id}" tabindex="0"><td><strong>${esc(g.nombre)}</strong></td><td>${esc(g.clave)}</td><td>${cuenta(alumnos, g.id)}</td><td>${cuenta(asign, g.id)}</td><td>${g.activo ? '<span class="chip chip-optima">Activo</span>' : '<span class="chip">Inactivo</span>'}</td></tr>`).join('')}
-        </tbody></table>` : '<div class="vacio">Crea tu primer grupo. Después le asignas casos y compartes la clave con tus alumnos.</div>'}`;
+      ${grupos.length ? `<div class="rejilla">${grupos.map((g) => `<article class="grupo-carta${g.activo ? '' : ' inactivo'}" data-grupo="${g.id}" tabindex="0" role="link" aria-label="Abrir ${esc(g.nombre)}">
+          <div class="carta-cab" style="justify-content:space-between"><h2>${esc(g.nombre)}</h2>${g.activo ? '<span class="chip chip-optima">Activo</span>' : '<span class="chip">Inactivo</span>'}</div>
+          <div class="grupo-clave"><span>Clave para los alumnos</span><code>${esc(g.clave)}</code></div>
+          <div class="grupo-cifras"><div><b>${cuenta(alumnos, g.id)}</b><span>alumnos</span></div><div><b>${cuenta(asign, g.id)}</b><span>casos asignados</span></div></div></article>`).join('')}</div>` : '<div class="vacio">Crea tu primer grupo. Después le asignas casos y compartes la clave con tus alumnos.</div>'}`;
     document.getElementById('f-grupo').onsubmit = async (ev) => {
       ev.preventDefault();
       const d = Object.fromEntries(new FormData(ev.target));
@@ -753,44 +766,176 @@
     } catch (e) { cuerpo.innerHTML = `<div class="aviso aviso-error">${esc(mensajeError(e))}</div>`; }
   }
 
+  // ---------- Tablero de resultados ----------
+  const IL = window.CCIlus;
+  const ic = (n) => (IL ? IL.icono(n) : '');
+  const media = (vals) => (vals.length ? vals.reduce((s, x) => s + x, 0) / vals.length : null);
+  const mediana = (vals) => {
+    if (!vals.length) return null;
+    const o = [...vals].sort((a, b) => a - b); const m = Math.floor(o.length / 2);
+    return o.length % 2 ? o[m] : (o[m - 1] + o[m]) / 2;
+  };
+  const minutos = (m) => (m == null ? '—' : `${Math.round(m)}<em> min</em>`);
+  const estadoAlumno = (d) => (!d.intento_id ? 'nuevo' : d.terminado ? 'terminado' : 'curso');
+  const FILTROS = {
+    todos: ['Todos', () => true],
+    curso: ['En curso', (d) => estadoAlumno(d) === 'curso'],
+    terminado: ['Terminaron', (d) => estadoAlumno(d) === 'terminado'],
+    nuevo: ['Sin iniciar', (d) => estadoAlumno(d) === 'nuevo'],
+    responder: ['Reflexión por responder', (d) => d.reflexion && !d.retro],
+    danina: ['Con decisiones dañinas', (d) => d.calificacion && d.calificacion.daninas > 0]
+  };
+  const tonoPuntaje = (p) => (p >= 90 ? 'optima' : p >= 70 ? 'primario' : p >= 60 ? 'aceptable' : 'danina');
+
+  function filasAlumnos() {
+    const r = st.res;
+    const doms = r.doms || [];
+    const q2 = (r.buscar || '').trim().toLowerCase();
+    let lista = r.datos.filter((FILTROS[r.filtro || 'todos'] || FILTROS.todos)[1])
+      .filter((d) => !q2 || `${d.nombre} ${d.codigo}`.toLowerCase().includes(q2));
+    if (r.orden === 'puntaje') lista = [...lista].sort((a, b) => Number((b.calificacion || {}).puntaje ?? -1) - Number((a.calificacion || {}).puntaje ?? -1));
+    if (r.orden === 'danina') lista = [...lista].sort((a, b) => Number((b.calificacion || {}).daninas || 0) - Number((a.calificacion || {}).daninas || 0));
+    const multi = !r.grupo;
+    if (!lista.length) return `<tr><td colspan="${6 + doms.length + (multi ? 1 : 0)}" class="nota" style="padding:20px;text-align:center">Ningún alumno coincide con la búsqueda o el filtro.</td></tr>`;
+    return lista.map((d) => {
+      const c = d.calificacion || {};
+      const e = estadoAlumno(d);
+      const avance = c.total ? Math.round(100 * (c.contestadas || 0) / c.total) : 0;
+      const estado = e === 'nuevo' ? '<span class="chip">Sin iniciar</span>'
+        : e === 'terminado' ? '<span class="chip chip-optima">Terminado</span>'
+          : `<span class="mini-avance" title="${c.contestadas} de ${c.total} preguntas"><span class="exp-barra"><i style="width:${Math.max(4, avance)}%"></i></span>${avance}%</span>`;
+      const reflex = !d.reflexion ? (d.terminado ? '<span class="chip">Pendiente</span>' : '')
+        : d.retro ? `<span class="chip chip-optima">${d.retro_leida ? 'Respondida y leída' : 'Respondida'}</span>` : '<span class="chip chip-terapia">Por responder</span>';
+      const sellos = IL && arr(d.insignias).length ? `<span class="exp-sellos">${arr(d.insignias).filter((k) => IL.INSIGNIAS[k]).map((k) => `<span title="${esc(IL.INSIGNIAS[k].nombre)}">${ic(IL.INSIGNIAS[k].icono)}</span>`).join('')}</span>` : '';
+      const iniciales = String(d.nombre || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]).join('').toUpperCase();
+      return `<tr class="${d.intento_id ? 'clic' : ''}" ${d.intento_id ? `data-intento="${d.intento_id}" tabindex="0"` : ''}>
+        <td><span class="alumno-celda"><span class="iniciales">${esc(iniciales)}</span><span><strong>${esc(d.nombre)}</strong><small>${esc(d.codigo)}</small></span></span></td>${multi ? `<td>${esc(d.grupo)}</td>` : ''}
+        <td>${estado}</td><td class="num">${d.intento_id ? `<span class="pill-puntaje p-${tonoPuntaje(Number(c.puntaje || 0))}">${num(c.puntaje)}</span>` : ''}</td>
+        ${doms.map((k) => `<td class="num">${d.intento_id && c.por_dominio && c.por_dominio[k] ? num(c.por_dominio[k].porcentaje, 0) + '%' : ''}</td>`).join('')}
+        <td class="num">${c.daninas ? `<span class="alerta-texto">${ic('peligro')} ${c.daninas}</span>` : (d.intento_id ? '0' : '')}</td><td>${sellos}</td><td>${reflex}</td></tr>`;
+    }).join('');
+  }
+  function refrescarTabla() {
+    const tb = document.getElementById('res-filas');
+    if (tb) tb.innerHTML = filasAlumnos();
+    document.querySelectorAll('[data-res-filtro]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.resFiltro === (st.res.filtro || 'todos'))));
+    document.querySelectorAll('[data-res-orden]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.resOrden === (st.res.orden || 'nombre'))));
+  }
+
   function htmlResultados(datos, est) {
     const doms = [...new Set(arr(est.preguntas).map((p) => p.dominio || 'diagnostico'))];
+    st.res.doms = doms;
     const ini = datos.filter((d) => d.intento_id);
     const ter = datos.filter((d) => d.terminado);
-    const prom = ter.length ? ter.reduce((s, d) => s + Number(d.calificacion.puntaje || 0), 0) / ter.length : null;
-    const conDanina = ini.filter((d) => d.calificacion && d.calificacion.daninas > 0).length;
-    const porResponder = datos.filter((d) => d.reflexion && !d.retro).length;
+    const enCurso = ini.filter((d) => !d.terminado);
+    const puntajes = ter.map((d) => Number(d.calificacion.puntaje || 0));
+    const prom = media(puntajes);
+    const med = mediana(puntajes);
+    const durs = ter.map((d) => (new Date(d.terminado) - new Date(d.iniciado)) / 60000).filter((x) => x > 0);
+    const conDanina = ini.filter((d) => d.calificacion && d.calificacion.daninas > 0);
+    const porResponder = datos.filter((d) => d.reflexion && !d.retro);
     const multi = !st.res.grupo;
+    const pc = (a, b) => (b ? Math.round(100 * a / b) : 0);
 
-    const estado = (d) => !d.intento_id ? '<span class="chip">Sin iniciar</span>' : d.terminado ? '<span class="chip chip-optima">Terminado</span>' : `<span class="chip chip-aceptable">En curso, ${d.calificacion.contestadas} de ${d.calificacion.total}</span>`;
-    const reflex = (d) => !d.reflexion ? (d.terminado ? '<span class="chip">Pendiente</span>' : '') : d.retro ? `<span class="chip chip-optima">${d.retro_leida ? 'Respondida y leída' : 'Respondida'}</span>` : '<span class="chip chip-terapia">Por responder</span>';
+    // Tarjetas de resumen
+    const kpi = (icono, valor, etiqueta, sub, clase = '') => `<div class="kpi ${clase}"><span class="kpi-ico">${ic(icono)}</span><div><b>${valor}</b><span>${etiqueta}</span>${sub ? `<small>${sub}</small>` : ''}</div></div>`;
+    const kpis = `<div class="kpis">
+      ${kpi('grafica', `${ter.length}<em> / ${datos.length}</em>`, 'terminaron el caso', `<span class="exp-barra"><i style="width:${pc(ter.length, datos.length)}%"></i></span>${ini.length} iniciaron`)}
+      ${kpi('estrella', prom == null ? '—' : num(prom), 'promedio de 100', med == null ? 'de quienes terminaron' : `mediana ${num(med)}`)}
+      ${kpi('reloj', minutos(mediana(durs)), 'tiempo típico', 'mediana de quienes terminaron')}
+      ${kpi('peligro', String(conDanina.length), 'con decisiones dañinas', ini.length ? `${pc(conDanina.length, ini.length)}% de quienes iniciaron` : '', conDanina.length ? 'kpi-alerta' : '')}
+      ${kpi('pluma', String(porResponder.length), 'reflexiones por responder', porResponder.length ? '<button class="enlace" data-res-filtro="responder" style="padding:0">Ver la lista</button>' : 'todas respondidas', porResponder.length ? 'kpi-oro' : '')}
+    </div>`;
 
-    const tabla = `<div class="tabla-envoltura" style="max-width:none"><table class="tabla-panel"><thead><tr><th>Alumno</th>${multi ? '<th>Grupo</th>' : ''}<th>Estado</th><th>Puntaje</th>${doms.map((d) => `<th>${esc(nombreDominio(d))}</th>`).join('')}<th>Dañinas</th><th>Reflexión</th></tr></thead><tbody>
-      ${datos.map((d) => {
-        const c = d.calificacion || {};
-        return `<tr class="${d.intento_id ? 'clic' : ''}" ${d.intento_id ? `data-intento="${d.intento_id}" tabindex="0"` : ''}>
-          <td><strong>${esc(d.nombre)}</strong><br><small>${esc(d.codigo)}</small></td>${multi ? `<td>${esc(d.grupo)}</td>` : ''}
-          <td>${estado(d)}</td><td class="num">${d.intento_id ? num(c.puntaje) : ''}</td>
-          ${doms.map((k) => `<td class="num">${d.intento_id && c.por_dominio && c.por_dominio[k] ? num(c.por_dominio[k].porcentaje, 0) + '%' : ''}</td>`).join('')}
-          <td class="num">${c.daninas ? `<span class="alerta-texto">${c.daninas}</span>` : (d.intento_id ? '0' : '')}</td><td>${reflex(d)}</td></tr>`;
-      }).join('')}</tbody></table></div>`;
+    // Distribución de puntajes (histograma de una sola serie)
+    const rangos = [['< 60', 0, 60], ['60–69', 60, 70], ['70–79', 70, 80], ['80–89', 80, 90], ['90–100', 90, 101]];
+    const cuentas = rangos.map(([, a, b]) => puntajes.filter((p) => p >= a && p < b).length);
+    const maxC = Math.max(1, ...cuentas);
+    const histo = `<div class="carta"><h3>Distribución de puntajes</h3><p class="carta-sub">${ter.length} alumno${ter.length === 1 ? '' : 's'} que terminaron</p>
+      ${ter.length ? `<div class="histo" role="img" aria-label="${rangos.map(([t], i) => `${t}: ${cuentas[i]}`).join(', ')}">${rangos.map(([t], i) => `<div class="histo-col" title="${t} puntos: ${cuentas[i]} alumno${cuentas[i] === 1 ? '' : 's'}"><b>${cuentas[i] || ''}</b><span class="histo-barra${i === 0 ? ' baja' : ''}" style="height:${Math.max(cuentas[i] ? 6 : 0, Math.round(100 * cuentas[i] / maxC))}%"></span><small>${t}</small></div>`).join('')}</div>`
+        : '<p class="nota">Aparecerá cuando alguien termine el caso.</p>'}</div>`;
 
+    // Avance del grupo (barra segmentada con leyenda)
+    const seg = (n, clase, txt) => (n ? `<i class="${clase}" style="flex:${n}" title="${txt}: ${n}"></i>` : '');
+    const leyenda = (items) => `<ul class="leyenda">${items.map(([clase, txt, n]) => `<li><i class="${clase}"></i>${txt} <b>${n}</b></li>`).join('')}</ul>`;
+    const sinEnviar = ter.filter((d) => !d.reflexion).length;
+    const respondidas = datos.filter((d) => d.retro).length;
+    const avance = `<div class="carta"><h3>Avance del grupo</h3><p class="carta-sub">${datos.length} alumnos registrados</p>
+      <div class="barra-seg">${seg(datos.length - ini.length, 's-gris', 'Sin iniciar')}${seg(enCurso.length, 's-ambar', 'En curso')}${seg(ter.length, 's-verde', 'Terminaron')}</div>
+      ${leyenda([['s-gris', 'Sin iniciar', datos.length - ini.length], ['s-ambar', 'En curso', enCurso.length], ['s-verde', 'Terminaron', ter.length]])}
+      <p class="carta-sub" style="margin-top:16px">Reflexiones de quienes terminaron</p>
+      ${ter.length ? `<div class="barra-seg">${seg(sinEnviar, 's-gris', 'Sin enviar')}${seg(porResponder.length, 's-oro', 'Por responder')}${seg(respondidas, 's-verde', 'Respondidas')}</div>
+      ${leyenda([['s-gris', 'Sin enviar', sinEnviar], ['s-oro', 'Por responder', porResponder.length], ['s-verde', 'Respondidas', respondidas]])}` : '<p class="nota">Todavía nadie termina.</p>'}</div>`;
+
+    // Promedio por nivel
+    const niveles = `<div class="carta"><h3>Promedio por nivel</h3><p class="carta-sub">De quienes terminaron</p>
+      ${ter.length ? `<div class="dominios">${doms.map((k) => {
+        const m = media(ter.filter((d) => d.calificacion.por_dominio && d.calificacion.por_dominio[k]).map((d) => Number(d.calificacion.por_dominio[k].porcentaje)));
+        return `<div class="dominio" title="${esc(nombreDominio(k))}: ${m == null ? 'sin datos' : num(m, 0) + '%'}"><span>${esc(nombreDominio(k))}</span><span class="dominio-barra"><i style="width:${m == null ? 0 : Math.max(0, Math.min(100, m))}%"></i></span><b>${m == null ? '—' : num(m, 0) + '%'}</b></div>`;
+      }).join('')}</div>` : '<p class="nota">Aparecerá cuando alguien termine el caso.</p>'}</div>`;
+
+    // Insignias del grupo
+    const insignias = IL ? `<div class="carta"><h3>Insignias del grupo</h3><p class="carta-sub">Cuántos de los que terminaron ganaron cada una</p>
+      <div class="insignias-grupo">${Object.entries(IL.INSIGNIAS).map(([k, x]) => {
+        const n = ter.filter((d) => arr(d.insignias).includes(k)).length;
+        return `<div class="insignia${n ? ' ganada' : ''}" title="${esc(x.desc)}"><span class="insignia-sello">${ic(x.icono)}</span><span class="insignia-texto"><strong>${esc(x.nombre)}</strong><small>${n} de ${ter.length}${ter.length ? ` (${pc(n, ter.length)}%)` : ''}</small></span></div>`;
+      }).join('')}</div></div>` : '';
+
+    // Requieren atención
+    const persona = (d, extra) => `<li><button type="button" class="atencion-item" data-intento="${d.intento_id}"><span class="iniciales">${esc(String(d.nombre || '?').split(/\s+/).slice(0, 2).map((x) => x[0]).join('').toUpperCase())}</span><span><strong>${esc(d.nombre)}</strong><small>${extra}</small></span></button></li>`;
+    const atencion = `<div class="carta"><h3>Requieren tu atención</h3>
+      ${porResponder.length ? `<p class="carta-sub">${ic('pluma')} Reflexiones por responder</p><ul class="atencion">${porResponder.slice(0, 6).map((d) => persona(d, `${esc(d.grupo)} · ${num(d.calificacion.puntaje)} puntos`)).join('')}</ul>${porResponder.length > 6 ? `<button class="enlace" data-res-filtro="responder">Ver las ${porResponder.length}</button>` : ''}` : ''}
+      ${conDanina.length ? `<p class="carta-sub">${ic('peligro')} Con decisiones dañinas</p><ul class="atencion">${[...conDanina].sort((a, b) => b.calificacion.daninas - a.calificacion.daninas).slice(0, 5).map((d) => persona(d, `${d.calificacion.daninas} decisi${d.calificacion.daninas === 1 ? 'ón dañina' : 'ones dañinas'}`)).join('')}</ul>` : ''}
+      ${!porResponder.length && !conDanina.length ? `<p class="nota">${ic('bien')} Nada pendiente por ahora.</p>` : ''}</div>`;
+
+    // Decisiones dañinas más frecuentes y preguntas más difíciles
+    const dan = [];
+    arr(est.preguntas).forEach((p, i) => {
+      const d = p.distribucion || {};
+      if (!d.n) return;
+      if (['unica', 'monitoreo', 'indicaciones', 'estudios'].includes(p.tipo)) {
+        arr(p.opciones).filter((o) => o.valor === 'danina').forEach((o) => {
+          const n = (d.opciones || {})[o.id] || 0;
+          if (n) dan.push({ n, de: d.n, texto: o.texto, p, i });
+        });
+      } else if (d.daninas) dan.push({ n: d.daninas, de: d.n, texto: p.tipo === 'dosis' ? 'Dosis fuera del límite seguro' : 'Respuesta dañina', p, i });
+    });
+    dan.sort((a, b) => b.n / b.de - a.n / a.de || b.n - a.n);
+    const dificiles = arr(est.preguntas).map((p, i) => ({ p, i, d: p.distribucion || {} })).filter((x) => x.d.n)
+      .sort((a, b) => Number(a.d.promedio) - Number(b.d.promedio)).slice(0, 5);
+    const listaBarra = (items) => `<ol class="ranking">${items.join('')}</ol>`;
+    const danHTML = `<div class="carta"><h3>Decisiones dañinas más frecuentes</h3>
+      ${dan.length ? listaBarra(dan.slice(0, 5).map((x) => `<li><a href="#estp-${esc(x.p.id)}" data-ver-preg="${esc(x.p.id)}"><span class="ranking-texto"><strong>${esc(corto(x.texto, 90))}</strong><small>P${x.i + 1}, etapa ${x.p.numero_etapa}</small></span><span class="dist-barra peligro"><i style="width:${pc(x.n, x.de)}%"></i></span><b>${pc(x.n, x.de)}%</b></a></li>`))
+        : `<p class="nota">${ic('escudo')} Nadie ha elegido una opción dañina.</p>`}</div>`;
+    const difHTML = `<div class="carta"><h3>Preguntas más difíciles</h3>
+      ${dificiles.length ? listaBarra(dificiles.map((x) => { const v = Math.round(100 * Number(x.d.promedio || 0)); return `<li><a href="#estp-${esc(x.p.id)}" data-ver-preg="${esc(x.p.id)}"><span class="ranking-texto"><strong>${esc(corto(x.p.enunciado, 90))}</strong><small>P${x.i + 1}, etapa ${x.p.numero_etapa}, ${x.d.n} resp.</small></span><span class="dist-barra"><i style="width:${v}%"></i></span><b>${v}%</b></a></li>`; }))
+        : '<p class="nota">Aparecerán cuando haya respuestas.</p>'}</div>`;
+
+    // Tabla de alumnos
+    const tabla = `<div class="seccion"><div class="tabla-barra"><h2>Alumnos</h2>
+        <label class="buscar">${ic('lupa')}<span class="sr">Buscar alumno</span><input id="res-buscar" type="search" placeholder="Buscar por nombre o código" value="${esc(st.res.buscar || '')}"></label></div>
+      <div class="tabla-barra"><div class="filtro-chips" role="group" aria-label="Filtrar alumnos">${Object.entries(FILTROS).map(([k, [t, f]]) => `<button type="button" class="chip-filtro" data-res-filtro="${k}" aria-pressed="${(st.res.filtro || 'todos') === k}">${t} <b>${datos.filter(f).length}</b></button>`).join('')}</div>
+        <div class="segmento" style="margin:0" role="group" aria-label="Ordenar">${[['nombre', 'Nombre'], ['puntaje', 'Puntaje'], ['danina', 'Dañinas']].map(([k, t]) => `<button type="button" data-res-orden="${k}" aria-pressed="${(st.res.orden || 'nombre') === k}">${t}</button>`).join('')}</div></div>
+      ${datos.length ? `<div class="tabla-envoltura" style="max-width:none"><table class="tabla-panel tabla-alumnos"><thead><tr><th>Alumno</th>${multi ? '<th>Grupo</th>' : ''}<th>Estado</th><th class="num">Puntaje</th>${doms.map((d) => `<th class="num">${esc(nombreDominio(d))}</th>`).join('')}<th class="num">Dañinas</th><th>Insignias</th><th>Reflexión</th></tr></thead><tbody id="res-filas">${filasAlumnos()}</tbody></table></div>
+      <p class="ayuda" style="margin-top:8px">Selecciona un alumno para ver su recorrido completo y responder su reflexión.</p>` : '<div class="vacio">Todavía no hay alumnos registrados en este grupo.</div>'}</div>`;
+
+    // Por pregunta (detalle)
     const preguntas = arr(est.preguntas).map((p, i) => {
       const d = p.distribucion || {};
       const prom2 = d.n ? Math.round(100 * Number(d.promedio || 0)) : null;
       let det = '';
       if (['unica', 'monitoreo', 'indicaciones', 'estudios'].includes(p.tipo)) {
         det = arr(p.opciones).map((o, k) => {
-          const pc = d.n ? Math.round(100 * ((d.opciones || {})[o.id] || 0) / d.n) : 0;
+          const pc2 = d.n ? Math.round(100 * ((d.opciones || {})[o.id] || 0) / d.n) : 0;
           const v = o.valor || (esMarcarEd(p) ? 'innecesaria' : 'suboptima');
-          return `<div class="est-op"><span>${esMarcarEd(p) ? '' : `<b>${letra(k)}</b> `}${esc(corto(o.texto, 120))} <span class="chip chip-${esc(v)}">${esc(etiquetaValor(p, v))}</span></span><span class="dist-barra"><i style="width:${pc}%"></i></span><b>${pc}%</b></div>`;
+          return `<div class="est-op"><span>${esMarcarEd(p) ? '' : `<b>${letra(k)}</b> `}${esc(corto(o.texto, 120))} <span class="chip chip-${esc(v)}">${esc(etiquetaValor(p, v))}</span></span><span class="dist-barra${v === 'danina' ? ' peligro' : ''}"><i style="width:${pc2}%"></i></span><b>${pc2}%</b></div>`;
         }).join('');
       } else {
-        const pc = d.n ? Math.round(100 * (d.correctas || 0) / d.n) : 0;
-        det = `<p class="ayuda" style="margin:10px 0 0">${pc}% respondió ${p.tipo === 'priorizacion' ? 'con todo en su lugar' : 'con el valor correcto'}.</p>`;
+        const pc2 = d.n ? Math.round(100 * (d.correctas || 0) / d.n) : 0;
+        det = `<p class="ayuda" style="margin:10px 0 0">${pc2}% respondió ${p.tipo === 'priorizacion' ? 'con todo en su lugar' : 'con el valor correcto'}.</p>`;
       }
-      return `<details class="est-preg"><summary><div><small>P${i + 1}, etapa ${p.numero_etapa}, ${esc(TIPOS_PREGUNTA[p.tipo] || '')}, ${esc(nombreDominio(p.dominio))}</small>${esc(corto(p.enunciado, 150))}</div>
-        <div class="est-num"><span>${d.n || 0} resp.</span><span>Promedio ${prom2 == null ? '—' : prom2 + '%'}</span>${d.daninas ? `<span class="alerta-texto">${d.daninas} dañina${d.daninas > 1 ? 's' : ''}</span>` : ''}</div></summary>
+      return `<details class="est-preg" id="estp-${esc(p.id)}"><summary><div><small>P${i + 1}, etapa ${p.numero_etapa}, ${esc(TIPOS_PREGUNTA[p.tipo] || '')}, ${esc(nombreDominio(p.dominio))}</small>${esc(corto(p.enunciado, 150))}</div>
+        <div class="est-num"><span>${d.n || 0} resp.</span>${prom2 == null ? '<span>—</span>' : `<span class="pill-puntaje p-${tonoPuntaje(prom2)}">${prom2}%</span>`}${d.daninas ? `<span class="alerta-texto">${d.daninas} dañina${d.daninas > 1 ? 's' : ''}</span>` : ''}</div></summary>
         <div style="margin-top:12px">${det}</div></details>`;
     }).join('');
 
@@ -804,29 +949,23 @@
       if (!g) porGrupo.push(g = { id: d.grupo_id, nombre: d.grupo, filas: [] });
       g.filas.push(d);
     });
-    const comparacion = porGrupo.length < 2 ? '' : `<div class="seccion" style="margin-top:0"><h2>Comparación por grupo</h2>
-      <div class="tabla-envoltura" style="max-width:none"><table class="tabla-panel"><thead><tr><th>Grupo</th><th>Alumnos</th><th>Iniciaron</th><th>Terminaron</th><th>Promedio</th>${doms.map((d) => `<th>${esc(nombreDominio(d))}</th>`).join('')}<th>Con dañinas</th><th>Reflexiones por responder</th></tr></thead><tbody>
+    const comparacion = porGrupo.length < 2 ? '' : `<div class="seccion"><h2>Comparación por grupo</h2>
+      <div class="tabla-envoltura" style="max-width:none"><table class="tabla-panel"><thead><tr><th>Grupo</th><th class="num">Alumnos</th><th class="num">Iniciaron</th><th class="num">Terminaron</th><th class="num">Promedio</th>${doms.map((d) => `<th class="num">${esc(nombreDominio(d))}</th>`).join('')}<th class="num">Con dañinas</th><th class="num">Reflexiones por responder</th></tr></thead><tbody>
       ${porGrupo.map((g) => {
         const gi = g.filas.filter((d) => d.intento_id);
         const gt = g.filas.filter((d) => d.terminado);
-        const media = (vals) => (vals.length ? vals.reduce((s, x) => s + x, 0) / vals.length : null);
         const gp = media(gt.map((d) => Number(d.calificacion.puntaje || 0)));
         const gd = gi.filter((d) => d.calificacion && d.calificacion.daninas > 0).length;
-        return `<tr class="clic" data-res-grupo="${g.id}" tabindex="0"><td><strong>${esc(g.nombre)}</strong></td><td class="num">${g.filas.length}</td><td class="num">${gi.length}</td><td class="num">${gt.length}</td><td class="num">${gp == null ? '—' : num(gp)}</td>
+        return `<tr class="clic" data-res-grupo="${g.id}" tabindex="0"><td><strong>${esc(g.nombre)}</strong></td><td class="num">${g.filas.length}</td><td class="num">${gi.length}</td><td class="num">${gt.length}</td><td class="num">${gp == null ? '—' : `<span class="pill-puntaje p-${tonoPuntaje(gp)}">${num(gp)}</span>`}</td>
           ${doms.map((k) => { const m = media(gt.filter((d) => d.calificacion.por_dominio && d.calificacion.por_dominio[k]).map((d) => Number(d.calificacion.por_dominio[k].porcentaje))); return `<td class="num">${m == null ? '—' : num(m, 0) + '%'}</td>`; }).join('')}
           <td class="num">${gd ? `<span class="alerta-texto">${gd}</span>` : '0'}</td><td class="num">${g.filas.filter((d) => d.reflexion && !d.retro).length}</td></tr>`;
       }).join('')}</tbody></table></div>
-      <p class="ayuda" style="margin-top:8px">Promedio y porcentajes por área, solo de quienes terminaron. Selecciona un grupo para ver únicamente sus alumnos y sus estadísticas por pregunta.</p></div>`;
+      <p class="ayuda" style="margin-top:8px">Promedio y porcentajes por nivel, solo de quienes terminaron. Selecciona un grupo para ver únicamente sus alumnos.</p></div>`;
 
-    return `${comparacion}<div class="resumen-grupo">
-        <div><b>${datos.length}</b><span>alumnos registrados</span></div>
-        <div><b>${ini.length}</b><span>iniciaron</span></div>
-        <div><b>${ter.length}</b><span>terminaron</span></div>
-        <div><b>${prom == null ? '—' : num(prom)}</b><span>promedio de quienes terminaron</span></div>
-        <div><b class="${conDanina ? 'alerta-texto' : ''}">${conDanina}</b><span>con decisiones dañinas</span></div>
-        <div><b>${porResponder}</b><span>reflexiones por responder</span></div></div>
-      ${datos.length ? tabla : '<div class="vacio">Todavía no hay alumnos registrados en este grupo.</div>'}
-      <p class="ayuda" style="margin-top:8px">Selecciona un alumno para ver su recorrido completo y responder su reflexión.</p>
+    return `${kpis}
+      <div class="tablero">${histo}${avance}${niveles}${insignias}</div>
+      <div class="tablero tablero-3">${atencion}${danHTML}${difHTML}</div>
+      ${comparacion}${tabla}
       <div class="seccion"><h2>Desempeño por pregunta</h2>${preguntas || '<p class="ayuda">Sin preguntas.</p>'}</div>
       <div class="seccion"><h2>Errores que reconocen los alumnos</h2>
         ${errores.length ? errores.map(([k, n]) => `<div class="est-op"><span>${esc(ERRORES[k] || k)}</span><span class="dist-barra"><i style="width:${Math.round(100 * n / maxE)}%"></i></span><b>${n}</b></div>`).join('')
@@ -899,7 +1038,7 @@
   app.addEventListener('click', async (ev) => {
     const sel = ev.target.closest('[data-sel]');
     if (sel && st.ed) { st.ed.sel = sel.dataset.sel; pintarForm(); window.scrollTo({ top: 0 }); return; }
-    const fila = ev.target.closest('tr[data-grupo]');
+    const fila = ev.target.closest('[data-grupo]');
     if (fila) { st.grupoId = fila.dataset.grupo; ir('grupo'); return; }
     const filaRes = ev.target.closest('tr[data-res-grupo]');
     if (filaRes) {
@@ -907,7 +1046,22 @@
       const s = document.getElementById('res-grupo'); if (s) s.value = st.res.grupo;
       cargarResultados(); return;
     }
-    const filaInt = ev.target.closest('tr[data-intento]');
+    const filtro = ev.target.closest('[data-res-filtro]');
+    if (filtro) {
+      st.res.filtro = filtro.dataset.resFiltro; refrescarTabla();
+      if (!filtro.closest('.tabla-barra')) document.getElementById('res-filas')?.closest('.seccion')?.scrollIntoView({ behavior: 'smooth' });
+      return;
+    }
+    const orden = ev.target.closest('[data-res-orden]');
+    if (orden) { st.res.orden = orden.dataset.resOrden; refrescarTabla(); return; }
+    const verPreg = ev.target.closest('[data-ver-preg]');
+    if (verPreg) {
+      ev.preventDefault();
+      const det = document.getElementById('estp-' + verPreg.dataset.verPreg);
+      if (det) { det.open = true; det.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+      return;
+    }
+    const filaInt = ev.target.closest('[data-intento]');
     if (filaInt) { abrirDetalle(filaInt.dataset.intento); return; }
     if (ev.target.closest('[data-ir-grupos]')) { ir('grupos'); return; }
 
@@ -1020,9 +1174,12 @@
       }
     } catch (e) { toast(mensajeError(e)); }
   });
+  app.addEventListener('input', (ev) => {
+    if (ev.target.id === 'res-buscar') { st.res.buscar = ev.target.value; refrescarTabla(); }
+  });
   app.addEventListener('keydown', (ev) => {
     if (ev.key !== 'Enter') return;
-    const tr = ev.target.closest('tr[data-grupo], tr[data-intento], tr[data-res-grupo]');
+    const tr = ev.target.closest('[data-grupo], tr[data-intento], tr[data-res-grupo]');
     if (tr) tr.click();
   });
 
