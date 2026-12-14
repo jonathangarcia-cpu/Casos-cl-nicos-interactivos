@@ -1,7 +1,8 @@
 /* Página del alumno: entrada, lista de casos y caso */
 (function () {
   'use strict';
-  const { configurado, rpc, esc, fecha, num, toast, Reproductor, mensajeError } = window.CC;
+  const { configurado, rpc, esc, fecha, num, corto, toast, Reproductor, mensajeError } = window.CC;
+  const IL = window.CCIlus;
   const app = document.getElementById('app');
   const nav = document.getElementById('nav');
   const SES = 'cc_sesion_alumno';
@@ -58,9 +59,16 @@
   function pintarEntrada() {
     app.innerHTML = `<div class="entrada">
       <div class="entrada-texto">
+        <div class="entrada-logos"><img src="logo-udg.png" alt="Universidad de Guadalajara" width="54" height="74"><img class="cucs" src="logo-cucs.png" alt="CUCS" width="52" height="74">
+          <div><strong>Universidad de Guadalajara</strong><span>Centro Universitario de Ciencias de la Salud</span></div></div>
+        <p class="entrada-academia">Academia de Fisiopatología · Casos clínicos</p>
         <h1>Razona el caso como si el paciente estuviera frente a ti.</h1>
         <p>El caso avanza por etapas. En cada una decides qué estudiar y cómo tratar, y ves en ese momento por qué tu decisión fue buena o no, y qué eligió tu grupo.</p>
         <svg class="trazo" viewBox="0 0 420 56" fill="none" aria-hidden="true"><path id="ecg" d="M0 34 H60 l6 -5 l6 5 H86 l4 4 l6 -30 l6 40 l5 -14 H128 q12 -26 24 0 H200 l6 -5 l6 5 H226 l4 4 l6 -30 l6 40 l5 -14 H268 q10 -40 20 0 H420" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>
+        <ul class="entrada-puntos">
+          <li>${IL.icono('corazon')}Un monitor que cambia con la evolución del paciente</li>
+          <li>${IL.icono('bien')}Retroalimentación inmediata en cada decisión</li>
+          <li>${IL.icono('estrella')}Insignias por decidir con seguridad y sin dañar</li></ul>
       </div>
       <form class="tarjeta" id="f-entrada" novalidate>
         <h2 style="font-size:1.35rem;margin-bottom:6px">Entrar</h2>
@@ -110,24 +118,73 @@
     const a = d.alumno || {};
     const casos = d.casos || [];
     const ahora = new Date();
-    const filas = casos.map((c) => {
-      let disp = '';
-      if (!c.abierto) disp = c.abre && new Date(c.abre) > ahora ? `Abre el ${fecha(c.abre)}` : 'Cerrado';
-      else if (c.cierra) disp = `Disponible hasta el ${fecha(c.cierra)}`;
-      const estado = c.estado === 'terminado' ? `<span class="chip chip-optima">Terminado, ${num(c.puntaje)} de 100</span>`
-        : c.estado === 'en_curso' ? '<span class="chip chip-aceptable">En curso</span>' : '<span class="chip">Sin iniciar</span>';
-      const extra = (c.retro && !c.retro_leida ? '<span class="chip chip-terapia">Tienes retroalimentación nueva</span>' : '') +
-        (c.estado === 'terminado' && !c.reflexion ? '<span class="chip chip-danina">Falta tu reflexión</span>' : '');
+    const DIA = 86400000;
+    const cuenta = (iso) => {
+      const t = new Date(iso); const dias = Math.ceil((t - ahora) / DIA);
+      const hora = t.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+      if (t - ahora < DIA && t.getDate() === ahora.getDate()) return `hoy a las ${hora}`;
+      if (dias <= 1) return `mañana a las ${hora}`;
+      return dias <= 14 ? `en ${dias} días` : `el ${fecha(iso, false)}`;
+    };
+    const avance = (c) => {
+      const tot = Number(c.total_etapas) || 0;
+      if (c.estado !== 'en_curso' || !tot || !c.etapa) return '';
+      const pc = Math.round(100 * Math.max(0, c.etapa - 1) / tot);
+      return `<div class="exp-avance"><span class="exp-barra" aria-hidden="true"><i style="width:${Math.max(4, pc)}%"></i></span><span>Etapa ${esc(c.etapa)} de ${esc(tot)}</span></div>`;
+    };
+    const sellos = (c) => {
+      const l = (c.insignias || []).filter((k) => IL.INSIGNIAS[k]);
+      return l.length ? `<span class="exp-sellos">${l.map((k) => `<span title="${esc(IL.INSIGNIAS[k].nombre)}">${IL.icono(IL.INSIGNIAS[k].icono)}</span>`).join('')}</span>` : '';
+    };
+    const tarjeta = (c) => {
+      const ic = IL.iconoCaso(c);
+      const tono = (IL.ICONOS_CASO[ic] || {}).tono || 'azul';
+      const futuro = !c.abierto && c.abre && new Date(c.abre) > ahora;
+      const chips = [];
+      if (c.estado === 'terminado') chips.push(`<span class="chip chip-optima">Terminado · ${num(c.puntaje)} de 100</span>`);
+      else if (c.estado === 'en_curso') chips.push('<span class="chip chip-aceptable">En curso</span>');
+      else if (c.abierto) chips.push('<span class="chip chip-primario">Nuevo</span>');
+      if (futuro) chips.push(`<span class="chip chip-pronto">${IL.icono('reloj')} Abre ${esc(cuenta(c.abre))}</span>`);
+      else if (!c.abierto && c.estado !== 'terminado') chips.push('<span class="chip">Cerrado</span>');
+      else if (c.abierto && c.cierra && c.estado !== 'terminado') {
+        const urg = new Date(c.cierra) - ahora < 3 * DIA;
+        chips.push(`<span class="chip ${urg ? 'chip-urgente' : ''}">${IL.icono('reloj')} Cierra ${esc(cuenta(c.cierra))}</span>`);
+      }
+      if (c.retro && !c.retro_leida) chips.push('<span class="chip chip-terapia">Tienes retroalimentación nueva</span>');
+      if (c.estado === 'terminado' && !c.reflexion) chips.push('<span class="chip chip-danina">Falta tu reflexión</span>');
       let boton;
       if (c.estado === 'terminado') boton = `<a class="btn" href="#/caso/${esc(c.id)}">Ver resultados</a>`;
       else if (c.estado === 'en_curso') boton = `<a class="btn btn-primario" href="#/caso/${esc(c.id)}">${c.abierto ? 'Continuar' : 'Revisar'}</a>`;
-      else boton = c.abierto ? `<a class="btn btn-primario" href="#/caso/${esc(c.id)}">Empezar</a>` : '<button class="btn" disabled>No disponible</button>';
-      return `<article class="tarjeta caso-item"><div><h2>${esc(c.titulo)}</h2>
-        <div class="meta">${estado}${extra}${c.materia ? `<span>${esc(c.materia)}</span>` : ''}${c.tiempo_min ? `<span>${esc(c.tiempo_min)} min aprox.</span>` : ''}${disp ? `<span>${esc(disp)}</span>` : ''}</div></div>
-        <div>${boton}</div></article>`;
-    }).join('');
-    app.innerHTML = `<div class="saludo"><h1>Hola, ${esc((a.nombre || '').split(' ')[0])}</h1><p>${esc(a.grupo || '')}, código ${esc(a.codigo || '')}</p></div>
-      ${casos.length ? `<div class="lista-casos">${filas}</div>` : '<div class="vacio">Tu profesor todavía no ha asignado casos a tu grupo.</div>'}`;
+      else boton = c.abierto ? `<a class="btn btn-primario" href="#/caso/${esc(c.id)}">Empezar</a>` : `<button class="btn" disabled>${IL.icono('candado')} No disponible</button>`;
+      return `<article class="tarjeta expediente tono-${tono}${!c.abierto && c.estado !== 'terminado' ? ' cerrado' : ''}">
+        <div class="exp-icono">${IL.icono(ic)}</div>
+        <div><p class="exp-materia">${esc(c.materia || 'Caso clínico')}${c.tiempo_min ? ` · ${esc(c.tiempo_min)} min` : ''}</p>
+          <h2>${esc(c.titulo)}</h2>${c.introduccion ? `<p class="exp-intro">${esc(corto(c.introduccion, 150))}</p>` : ''}
+          ${avance(c)}<div class="meta">${chips.join('')}${sellos(c)}</div></div>
+        <div class="exp-accion">${boton}</div></article>`;
+    };
+
+    const enCurso = casos.filter((c) => c.estado === 'en_curso' && c.abierto);
+    const pendientes = casos.filter((c) => c.estado !== 'terminado' && c.abierto && c !== enCurso[0]);
+    const terminados = casos.filter((c) => c.estado === 'terminado');
+    const otros = casos.filter((c) => c.estado !== 'terminado' && !c.abierto);
+    const r = enCurso[0];
+    let retomar = '';
+    if (r) {
+      const ic = IL.iconoCaso(r);
+      retomar = `<section class="retomar"><div class="exp-icono">${IL.icono(ic)}</div>
+        <div><small>Continúa donde te quedaste</small><h2>${esc(r.titulo)}</h2>${avance(r)}</div>
+        <a class="btn" href="#/caso/${esc(r.id)}">Continuar el caso</a></section>`;
+    }
+    const conteo = {};
+    terminados.forEach((c) => (c.insignias || []).forEach((k) => { conteo[k] = (conteo[k] || 0) + 1; }));
+    const insignias = terminados.length
+      ? `<section class="mis-insignias"><h2>Tus insignias</h2><div class="insignias">${Object.keys(IL.INSIGNIAS).map((k) => IL.htmlInsignia(k, !!conteo[k], conteo[k] || 0)).join('')}</div></section>` : '';
+    const bloque = (titulo, lista) => (lista.length ? `<h2 class="lista-titulo">${titulo}</h2><div class="lista-casos">${lista.map(tarjeta).join('')}</div>` : '');
+    app.innerHTML = `<div class="saludo"><div><h1>Hola, ${esc((a.nombre || '').split(' ')[0])}</h1><p>${esc(a.grupo || '')}, código ${esc(a.codigo || '')}</p></div>
+        ${casos.length ? `<p class="saludo-dato">${terminados.length} de ${casos.length} caso${casos.length === 1 ? '' : 's'} terminado${terminados.length === 1 ? '' : 's'}</p>` : ''}</div>
+      ${retomar}${insignias}
+      ${casos.length ? bloque('Por resolver', pendientes) + bloque('Terminados', terminados) + bloque('Próximos y cerrados', otros) : '<div class="vacio">Tu profesor todavía no ha asignado casos a tu grupo.</div>'}`;
   }
 
   function pintarCaso(id) {

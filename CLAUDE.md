@@ -14,9 +14,12 @@ Plataforma de casos clínicos interactivos, estilo NEJM Interactive Medical Case
 | `supabase.sql` | Esquema completo, RLS, funciones y bucket. Idempotente: se puede volver a ejecutar sin perder datos |
 | `common.js` | Conexión, utilidades, etiquetas, generación de la reflexión y la clase `Reproductor`, que pinta el caso para el alumno, la vista previa y la revisión del docente |
 | `monitor.js` | Monitor de signos vitales animado (ECG, pletismografía, respiración, PANI, temperatura). Lee `paciente.vitales` ya acumulados y el ritmo de `etapas[].ficha.monitor`; no consulta al servidor |
+| `ilustraciones.js` | Íconos de línea, íconos de la tarjeta de cada caso, insignias y el paciente ilustrado (SVG) cuya expresión cambia con la gravedad de los signos vitales |
+| `tema.js` | Modo claro u oscuro y letra grande, elegidos por el usuario y guardados en `localStorage` (`cc_apariencia`). Se carga en `<head>` y pone `data-tema` y `data-letra` en `<html>` |
+| `logo-udg.png`, `logo-cucs.png` | Escudos institucionales con fondo transparente (barra superior y pantalla de entrada) |
 | `alumno.js` + `index.html` | Entrada con clave de grupo, código y PIN; lista de casos; reproductor |
 | `panel.js` + `panel.html` | Panel docente: casos, editor por etapas, grupos, resultados, retroalimentación, CSV |
-| `styles.css` | Estilos compartidos, con modo oscuro por `prefers-color-scheme` |
+| `styles.css` | Estilos compartidos. Colores institucionales (azul y oro UdeG, verde CUCS). El modo oscuro se activa con `:root[data-tema="oscuro"]`, no con `prefers-color-scheme` |
 | `config.js` | URL y clave pública de Supabase. Nunca pongas aquí la clave `service_role` |
 | `vercel.json` | Encabezados de seguridad. `panel.html` no se puede incrustar en otra página; `index.html` sí (Moodle la incrusta), así que no le pongas `X-Frame-Options` |
 | `casos/*.json` | Casos listos para importar desde el panel |
@@ -42,11 +45,12 @@ Plataforma de casos clínicos interactivos, estilo NEJM Interactive Medical Case
 {
   "version": 1,
   "titulo": "…", "materia": "Terapéutica Médica", "introduccion": "…",
+  "icono": "opcional: corazon | pulmon | rinon | cerebro | microbio | gota | higado | estetoscopio",
   "objetivos": ["…"], "tiempo_min": 35,
   "dominios": ["Transmisión sináptica", "…"],
   "ajustes": { "confianza": true },
   "paciente": {
-    "descripcion": "…",
+    "descripcion": "…", "nombre": "opcional", "sexo": "h | m (opcional)", "edad": 71,
     "vitales": [{ "nombre": "FC", "valor": "52", "unidad": "lpm", "alerta": true }],
     "labs": [{ "nombre": "Potasio", "valor": "7.2", "unidad": "mEq/L", "ref": "3.5–5.0", "alerta": true }],
     "medicamentos": ["Enalapril 10 mg cada 12 h"]
@@ -54,7 +58,7 @@ Plataforma de casos clínicos interactivos, estilo NEJM Interactive Medical Case
   "etapas": [{
     "id": "e1",
     "tipo": "presentacion | historia | exploracion | estudios | diagnostico | terapeutica | evolucion | desenlace",
-    "titulo": "…", "texto": "Párrafos separados por línea en blanco; **negritas**; líneas con guion = lista",
+    "titulo": "…", "momento": "opcional: Urgencias · 08:40", "texto": "Párrafos separados por línea en blanco; **negritas**; líneas con guion = lista",
     "imagenes": [{ "url": "https://…", "pie": "…" }],
     "ficha": { "vitales": [], "labs": [], "medicamentos": ["opcional: reemplaza la lista completa"],
                "monitor": { "ritmo": "sinusal | fa | flutter | tv | fv | asistolia", "ecg": "ninguna | st_elevado | st_deprimido | t_picudas | t_invertidas | qrs_ancho" } },
@@ -84,6 +88,12 @@ Campos comunes de cada pregunta: `id`, `tipo`, `dominio` (uno de `dominios`, o `
 | `estudios` | iguales a `indicaciones`; solo cambian las etiquetas que ve el usuario (oportuno / innecesario / riesgoso) | idéntica a `indicaciones` |
 | `priorizacion` | `elementos[{id, texto, justificacion}]` en el orden correcto | proporción en su lugar |
 | `dosis` | `dosis{correcta, unidad, tolerancia, danino_menor, danino_mayor, calculo, consecuencia?}` | 1 si está dentro de la tolerancia; alerta si cruza un límite |
+
+`perla` (opcional, en cualquier pregunta) es una frase para recordar que se muestra en dorado después de responder; `cc_sanear` no la incluye, así que el alumno no la ve antes de contestar.
+
+`momento` aparece arriba del título de la etapa y como transición breve al llegar a ella. `icono` elige el dibujo de la tarjeta en la lista del alumno; si falta, se deduce del título. `paciente.sexo` y `paciente.edad` dibujan al paciente; si faltan, se leen de la descripción («Hombre de 71 años…»). `cc_vista` devuelve `paciente_inicial` (el `paciente` del caso tal cual) para el perfil y para la tendencia de los laboratorios desde el ingreso.
+
+Las **insignias** (`sin_danos`, `calibrado`, `excelencia`, `reflexion`) las calcula `cc_insignias(intento)` en SQL y no afectan la calificación. Las devuelven `cc_mis_casos` y `cc_vista_intento`; `cc_mis_casos` también devuelve `etapa`, `total_etapas` e `icono` para la lista del alumno.
 
 `consecuencia` tiene la forma `{ "titulo": "Al día siguiente", "texto": "…" }`. Los `id` deben ser únicos dentro del caso (etapas y preguntas).
 

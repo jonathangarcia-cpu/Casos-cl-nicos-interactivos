@@ -422,7 +422,8 @@ begin
     'introduccion', p_contenido->'introduccion', 'objetivos', p_contenido->'objetivos',
     'tiempo_min', p_contenido->'tiempo_min',
     'ajustes', coalesce(p_contenido->'ajustes', '{}'::jsonb),
-    'paciente', v_paciente, 'etapas', v_etapas,
+    'paciente', v_paciente, 'paciente_inicial', coalesce(p_contenido->'paciente', '{}'::jsonb),
+    'etapas', v_etapas,
     'total_etapas', v_total, 'completo', v_completo);
   if v_completo then
     v_out := v_out || jsonb_build_object(
@@ -513,6 +514,32 @@ begin
    where id = i.id;
 end $$;
 
+-- Insignias de un intento terminado (no cambian la calificación; solo motivan)
+--   sin_danos: ninguna decisión dañina · calibrado: su seguridad coincidió con sus aciertos
+--   excelencia: 90 o más · reflexion: envió su reflexión
+create or replace function public.cc_insignias(p_intento uuid) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  i public.intentos;
+  v_n int; v_dan int; v_conf int; v_desajuste int;
+  r jsonb := '[]'::jsonb;
+begin
+  select * into i from public.intentos where id = p_intento;
+  if i.id is null or i.terminado is null then return r; end if;
+  select count(*),
+         count(*) filter (where coalesce(resultado->>'danina', 'false') = 'true'),
+         count(*) filter (where public.cc_num(respuesta->>'confianza') between 1 and 3),
+         count(*) filter (where (public.cc_num(respuesta->>'confianza') = 3 and coalesce(public.cc_num(resultado->>'puntaje'), 0) < 1)
+                             or (public.cc_num(respuesta->>'confianza') = 1 and coalesce(public.cc_num(resultado->>'puntaje'), 0) >= 1))
+    into v_n, v_dan, v_conf, v_desajuste
+    from public.respuestas where intento_id = i.id;
+  if v_n > 0 and v_dan = 0 then r := r || '["sin_danos"]'::jsonb; end if;
+  if v_conf >= 3 and v_desajuste <= v_conf * 0.2 then r := r || '["calibrado"]'::jsonb; end if;
+  if coalesce(i.puntaje, 0) >= 90 then r := r || '["excelencia"]'::jsonb; end if;
+  if exists (select 1 from public.reflexiones where intento_id = i.id) then r := r || '["reflexion"]'::jsonb; end if;
+  return r;
+end $$;
+
 -- Vista completa de un intento: lo que ve el alumno
 create or replace function public.cc_vista_intento(p_intento uuid, p_marcar boolean default false) returns jsonb
 language plpgsql security definer set search_path = public as $$
@@ -546,6 +573,7 @@ begin
     'iniciado', i.iniciado, 'terminado', i.terminado,
     'abierto', coalesce(s.id is not null and public.cc_abierta(s), false),
     'cierra', s.cierra,
+    'insignias', public.cc_insignias(i.id),
     'reflexion', case when rf.intento_id is null then null else jsonb_build_object(
       'contenido', rf.contenido, 'creado', rf.creado,
       'retro', rf.retro, 'retro_fecha', rf.retro_fecha) end);
@@ -625,6 +653,7 @@ begin
         'id', c.id,
         'titulo', coalesce(c.contenido->>'titulo', c.titulo),
         'materia', c.contenido->>'materia',
+        'icono', c.contenido->>'icono',
         'introduccion', c.contenido->>'introduccion',
         'tiempo_min', c.contenido->'tiempo_min',
         'abre', s.abre, 'cierra', s.cierra,
@@ -633,7 +662,11 @@ begin
         'puntaje', i.puntaje,
         'reflexion', rf.intento_id is not null,
         'retro', rf.retro is not null,
-        'retro_leida', coalesce(rf.retro_leida, false))
+        'retro_leida', coalesce(rf.retro_leida, false),
+        'total_etapas', jsonb_array_length(public.cc_arr(coalesce(i.contenido, c.contenido)->'etapas')),
+        'etapa', case when i.id is not null and i.terminado is null
+                      then jsonb_array_length(public.cc_vista(i.contenido, public.cc_mapa_respuestas(i.id), public.cc_mapa_textos(i.id))->'etapas') end,
+        'insignias', case when i.terminado is not null then public.cc_insignias(i.id) else '[]'::jsonb end)
         order by s.abre nulls first, c.titulo)
       from public.asignaciones s
       join public.casos c on c.id = s.caso_id

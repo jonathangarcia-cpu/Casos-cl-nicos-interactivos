@@ -203,6 +203,96 @@
     return `${donde} tu respuesta no fue la mejor. ¿Qué te llevó a ella?`;
   }
 
+  // ---------- Íconos e ilustraciones (ilustraciones.js) ----------
+  const IL = window.CCIlus || null;
+  const ico = (n, c) => (IL ? IL.icono(n, c) : '');
+  const sinMovimiento = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ---------- Apariencia: tema y tamaño de letra (tema.js) ----------
+  function htmlApariencia() {
+    const p = (window.CCTema && window.CCTema.leer()) || {};
+    const t = p.tema || 'auto';
+    const l = p.letra === 'grande' ? 'grande' : 'normal';
+    const b = (attr, val, act, txt) => `<button type="button" ${attr}="${val}" aria-pressed="${act === val}">${txt}</button>`;
+    return `<details class="apariencia"><summary class="btn btn-icono" aria-label="Apariencia: tema y tamaño de letra" title="Apariencia">Aa</summary>
+      <div class="apariencia-menu"><p>Tema</p><div class="segmento">${b('data-tema-op', 'auto', t, 'Automático')}${b('data-tema-op', 'claro', t, ico('sol') + 'Claro')}${b('data-tema-op', 'oscuro', t, ico('luna') + 'Oscuro')}</div>
+      <p>Tamaño de letra</p><div class="segmento">${b('data-letra-op', 'normal', l, 'Normal')}${b('data-letra-op', 'grande', l, '<span style="font-size:1.15em">Grande</span>')}</div></div></details>`;
+  }
+  function montarApariencia() {
+    const h = document.getElementById('apariencia');
+    if (!h || !window.CCTema) return;
+    h.innerHTML = htmlApariencia();
+    h.addEventListener('click', (ev) => {
+      const b = ev.target.closest('[data-tema-op], [data-letra-op]');
+      if (!b) return;
+      if (b.dataset.temaOp) window.CCTema.poner({ tema: b.dataset.temaOp });
+      if (b.dataset.letraOp) window.CCTema.poner({ letra: b.dataset.letraOp });
+      const d = h.querySelector('details');
+      h.innerHTML = htmlApariencia();
+      if (d && d.open) h.querySelector('details').open = true;
+    });
+    document.addEventListener('click', (ev) => { const d = h.querySelector('details[open]'); if (d && ev.target.isConnected && !h.contains(ev.target)) d.open = false; });
+  }
+  montarApariencia();
+
+  // ---------- Laboratorios: rango, flechas y tendencia ----------
+  const numero = (x) => { const m = String(x ?? '').replace(',', '.').match(/-?\d+(?:\.\d+)?/); return m ? Number(m[0]) : null; };
+  const normNombre = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+  function rango(ref) {
+    const r = String(ref || '').replace(/,/g, '.');
+    let m = r.match(/(-?\d+(?:\.\d+)?)\s*(?:[–—-]|a)\s*(-?\d+(?:\.\d+)?)/);
+    if (m) return { min: Number(m[1]), max: Number(m[2]) };
+    m = r.match(/^\s*(?:<|≤|menor de)\s*(-?\d+(?:\.\d+)?)/i); if (m) return { max: Number(m[1]) };
+    m = r.match(/^\s*(?:>|≥|mayor de)\s*(-?\d+(?:\.\d+)?)/i); if (m) return { min: Number(m[1]) };
+    return null;
+  }
+  function flecha(x) {
+    const v = numero(x.valor); const r = rango(x.ref);
+    if (v == null || !r) return '';
+    if (r.max != null && v > r.max) return '<span class="flecha alta" title="Por arriba del rango de referencia">↑</span>';
+    if (r.min != null && v < r.min) return '<span class="flecha baja" title="Por debajo del rango de referencia">↓</span>';
+    return '';
+  }
+  // Valores de cada parámetro a lo largo de las etapas visibles (incluido el ingreso)
+  function historial(v) {
+    const h = new Map();
+    const agregar = (x, n, etq) => {
+      if (!x || !x.nombre) return;
+      const val = numero(x.valor); if (val == null) return;
+      const k = normNombre(x.nombre);
+      if (!h.has(k)) h.set(k, []);
+      const lista = h.get(k);
+      const prev = lista[lista.length - 1];
+      if (prev && prev.n === n) lista[lista.length - 1] = { n, v: val, t: String(x.valor), etq };
+      else lista.push({ n, v: val, t: String(x.valor), etq });
+    };
+    const ini = v.paciente_inicial || {};
+    [...arr(ini.vitales), ...arr(ini.labs)].forEach((x) => agregar(x, 0, 'Ingreso'));
+    arr(v.etapas).forEach((e) => { const f = e.ficha || {}; [...arr(f.vitales), ...arr(f.labs)].forEach((x) => agregar(x, e.numero, 'Etapa ' + e.numero)); });
+    return h;
+  }
+  function htmlTendencia(hist, nombre, hasta) {
+    const pts = (hist.get(normNombre(nombre)) || []).filter((p) => hasta == null || p.n <= hasta);
+    if (pts.length < 2) return '';
+    const vs = pts.map((p) => p.v);
+    const lo = Math.min(...vs); const hi = Math.max(...vs);
+    const W = 64; const H = 18;
+    const x = (i) => 2 + (W - 4) * (i / (pts.length - 1));
+    const y = (val) => (hi === lo ? H / 2 : 2 + (H - 4) * (1 - (val - lo) / (hi - lo)));
+    const d = pts.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(p.v).toFixed(1)}`).join(' ');
+    const ult = pts[pts.length - 1]; const ant = pts[pts.length - 2];
+    const titulo = pts.map((p) => `${p.etq}: ${p.t}`).join(' · ');
+    return `<svg class="spark" viewBox="0 0 ${W} ${H}" role="img" aria-label="Tendencia: ${esc(titulo)}"><title>${esc(titulo)}</title><path d="${d}"/><circle cx="${x(pts.length - 1).toFixed(1)}" cy="${y(ult.v).toFixed(1)}" r="2.2"/></svg>` +
+      (ant.t !== ult.t ? `<span class="antes-valor">antes ${esc(ant.t)}</span>` : '');
+  }
+  const duracion = (a, b) => {
+    if (!a || !b) return '';
+    const min = Math.max(1, Math.round((new Date(b) - new Date(a)) / 60000));
+    if (min < 60) return `${min} min`;
+    if (min < 60 * 48) return `${Math.floor(min / 60)} h ${min % 60} min`;
+    return `${Math.round(min / 1440)} días`;
+  };
+
   // ---------- Reproductor del caso ----------
   // modo: 'alumno' | 'vista_previa' | 'revision'
   class Reproductor {
@@ -236,7 +326,11 @@
       const contenedor = this.el.closest('.velo') || null;
       const yc = contenedor ? contenedor.scrollTop : 0;
       const nuevas = v.etapas.length > this.etapasVistas;
+      const hubo = nuevas && this.etapasVistas > 0;
       this.vista = v;
+      this.hist = historial(v);
+      const mon = this.datosMonitor(v);
+      this.perfil = this.datosPerfil(v, mon);
       const etapas = arr(v.etapas);
       const ultima = etapas.length ? etapas[etapas.length - 1].numero : 0;
       const total = v.total_etapas || etapas.length;
@@ -256,16 +350,17 @@
           ${arr(v.objetivos).length ? `<p style="margin:12px 0 0;font-weight:600">Al terminar podrás:</p><ul>${arr(v.objetivos).map((o) => `<li>${linea(o)}</li>`).join('')}</ul>` : ''}
           ${v.tiempo_min ? `<p class="nota" style="margin-top:10px">Tiempo estimado: ${esc(v.tiempo_min)} minutos.</p>` : ''}</details>`;
       }
-      etapas.forEach((e, i) => { html += this.htmlEtapa(e, i === etapas.length - 1 && !v.completo, etapas[i + 1]); });
+      etapas.forEach((e, i) => { html += this.htmlEtapa(e, i === etapas.length - 1 && !v.completo, etapas[i + 1], total); });
       if (v.completo) html += this.htmlCierre(v);
       html += '</div>';
-      const mon = this.datosMonitor(v);
-      html += this.htmlFicha(v.paciente || {}, ultima, nuevas && this.etapasVistas > 0, mon);
+      html += this.htmlFicha(v.paciente || {}, ultima, hubo, mon);
       html += '</div>';
-      html += `<button class="btn ficha-boton${mon ? ' con-monitor' : ''}" type="button" data-ficha="abrir">${mon ? this.htmlMiniMonitor(mon) : 'Ficha del paciente'}${nuevas && this.etapasVistas > 0 ? '<span class="punto" aria-label="con cambios"></span>' : ''}</button>`;
+      html += `<button class="btn ficha-boton${mon ? ' con-monitor' : ''}" type="button" data-ficha="abrir">${mon ? this.htmlMiniMonitor(mon) : 'Ficha del paciente'}${hubo ? '<span class="punto" aria-label="con cambios"></span>' : ''}</button>`;
       this.el.innerHTML = html;
       this.etapasVistas = etapas.length;
+      this.recienRespondida = null;
       if (mon) this.montarMonitor(mon, ultima);
+      if (hubo && this.modo !== 'revision' && !v.completo) this.mostrarTransicion(etapas[etapas.length - 1]);
 
       if (foco) {
         const f = this.el.querySelector('#' + CSS.escape(foco));
@@ -274,22 +369,24 @@
       if (contenedor) contenedor.scrollTop = yc; else window.scrollTo(0, y);
     }
 
-    htmlEtapa(e, actual, siguiente) {
+    htmlEtapa(e, actual, siguiente, total) {
       const tipoTxt = TIPOS_ETAPA[e.tipo] || '';
-      const chip = tipoTxt ? `<p class="etapa-tipo"><span class="chip ${e.tipo === 'terapeutica' ? 'chip-terapia' : 'chip-primario'}">${esc(tipoTxt)}</span></p>` : '';
-      let h = `<section class="etapa ${actual ? 'etapa-actual' : ''}" id="etapa-${esc(e.id)}">
-        <div class="etapa-marca"><span class="etapa-num">${e.numero}</span></div><div class="etapa-cuerpo">
-        ${chip}<h2>${esc(e.titulo || tipoTxt || 'Etapa ' + e.numero)}</h2>
+      const chip = tipoTxt ? `<span class="etapa-tipo"><span class="chip ${e.tipo === 'terapeutica' ? 'chip-terapia' : 'chip-primario'}">${esc(tipoTxt)}</span></span>` : '';
+      const icoEtapa = IL ? ico(IL.ICONO_ETAPA[e.tipo] || 'estetoscopio') : e.numero;
+      const momento = `<p class="etapa-momento"><span class="num">Etapa ${e.numero}${total ? ` de ${total}` : ''}</span>${e.momento ? `${ico('reloj')}<span>${esc(e.momento)}</span>` : ''}</p>`;
+      let h = `<section class="etapa ${actual ? 'etapa-actual' : 'etapa-hecha'}" id="etapa-${esc(e.id)}">
+        <div class="etapa-marca"><span class="etapa-num" title="Etapa ${e.numero}${tipoTxt ? ': ' + esc(tipoTxt) : ''}">${icoEtapa}</span></div><div class="etapa-cuerpo">
+        ${momento}${chip ? `<p style="margin:6px 0 0">${chip}</p>` : ''}<h2>${esc(e.titulo || tipoTxt || 'Etapa ' + e.numero)}</h2>
         <div class="texto">${parrafos(e.texto)}</div>`;
       arr(e.imagenes).forEach((im) => {
         if (!im || !im.url) return;
-        h += `<figure class="figura"><a href="${esc(im.url)}" target="_blank" rel="noopener"><img src="${esc(im.url)}" alt="${esc(im.pie || 'Imagen del caso')}" loading="lazy"></a>${im.pie ? `<figcaption>${linea(im.pie)}</figcaption>` : ''}</figure>`;
+        h += `<figure class="figura"><button type="button" class="figura-ampliar" data-ampliar="${esc(im.url)}" data-pie="${esc(im.pie || '')}" aria-label="Ampliar imagen${im.pie ? ': ' + esc(im.pie) : ''}"><img src="${esc(im.url)}" alt="${esc(im.pie || 'Imagen del caso')}" loading="lazy"></button>${im.pie ? `<figcaption>${linea(im.pie)}</figcaption>` : ''}</figure>`;
       });
       const f = e.ficha || {};
       const filas = [...arr(f.vitales), ...arr(f.labs)].filter((x) => x && x.nombre);
       if (filas.length) {
         h += `<div class="tabla-envoltura"><table class="tabla"><thead><tr><th>Parámetro</th><th>Resultado</th><th>Referencia</th></tr></thead><tbody>
-          ${filas.map((x) => `<tr><td>${esc(x.nombre)}</td><td class="${x.alerta ? 'alerta' : ''}">${esc(x.valor)} ${esc(x.unidad || '')}</td><td>${esc(x.ref || '')}</td></tr>`).join('')}
+          ${filas.map((x) => `<tr><td>${esc(x.nombre)}</td><td class="${x.alerta ? 'alerta' : ''}">${esc(x.valor)} ${esc(x.unidad || '')}${flecha(x)}${this.hist ? htmlTendencia(this.hist, x.nombre, e.numero) : ''}</td><td>${esc(x.ref || '')}</td></tr>`).join('')}
           </tbody></table></div>`;
       }
       if (Array.isArray(f.medicamentos)) {
@@ -408,7 +505,8 @@
       const r = p.resultado || {};
       const resp = p.respuesta || {};
       const clase = claseResultado(p);
-      const banner = `<div class="resultado res-${clase}"><strong>${esc(tituloResultado(p))}</strong><span>${puntosTexto(p)}</span></div>`;
+      const icoRes = { optima: 'bien', aceptable: 'bien', suboptima: 'mal', danina: 'peligro' }[clase] || 'regular';
+      const banner = `<div class="resultado res-${clase}${this.recienRespondida === p.id ? ' recien-resp' : ''}"><strong>${IL ? `<span class="res-ico">${ico(icoRes)}</span>` : ''}${esc(tituloResultado(p))}</strong><span>${puntosTexto(p)}</span></div>`;
       let cons = '';
       let h = '';
 
@@ -454,6 +552,7 @@
       if (p.explicacion || p.referencia) {
         h += `<div class="explicacion"><h4>Para recordar</h4>${parrafos(p.explicacion)}${p.referencia ? `<p class="ref">${esc(p.referencia)}</p>` : ''}</div>`;
       }
+      if (p.perla) h += `<div class="perla">${ico('gema')}<div><h4>Perla clínica</h4><p>${linea(p.perla)}</p></div></div>`;
       return h;
     }
 
@@ -482,7 +581,47 @@
       if (d.fc || sinPulso) partes.push(`<span class="mini-fc${d.fc && (d.fc.alerta || d.fc.v > 120 || d.fc.v < 50) || sinPulso ? ' alarma' : ''}"><i aria-hidden="true">♥</i>${sinPulso ? '---' : esc(Math.round(d.fc.v))}</span>`);
       if (d.spo2 && !sinPulso) partes.push(`<span class="mini-spo2${d.spo2.alerta || d.spo2.v < 90 ? ' alarma' : ''}">SpO₂ ${esc(Math.round(d.spo2.v))}</span>`);
       if (d.ta) partes.push(`<span class="mini-ta${d.ta.alerta || (d.pam && d.pam.v < 65) ? ' alarma' : ''}">${esc(d.ta.sis)}/${esc(d.ta.dia)}</span>`);
-      return `<span class="mini-monitor" aria-label="Monitor y ficha del paciente">${partes.join('')}</span>`;
+      const av = this.perfil ? IL.avatar(this.perfil.datos, this.perfil.estado, this.perfil.extras) : '';
+      return `<span class="mini-monitor" aria-label="Monitor y ficha del paciente">${av}${partes.join('')}</span>`;
+    }
+
+    // Perfil del paciente para la ilustración: sexo y edad del autor o de la descripción
+    datosPerfil(v, mon) {
+      if (!IL) return null;
+      const datos = IL.leerPerfil(v.paciente_inicial, (v.paciente || {}).descripcion);
+      if (!datos) return null;
+      const d = (mon && mon.datos) || {};
+      const meds = arr((v.paciente || {}).medicamentos).join(' ').toLowerCase();
+      const extras = {
+        oxigeno: (d.spo2 && (d.spo2.v < 92 || d.spo2.alerta)) || /ox[ií]geno|c[aá]nula|alto flujo|mascarilla|puntas nasales/.test(meds),
+        fiebre: d.temp && d.temp.v >= 38.3
+      };
+      return { datos, estado: IL.estadoClinico(mon), extras };
+    }
+
+    mostrarTransicion(e) {
+      if (!e || !e.momento || sinMovimiento()) return;
+      document.querySelectorAll('.transicion').forEach((x) => x.remove());
+      const t = document.createElement('div');
+      t.className = 'transicion'; t.setAttribute('aria-hidden', 'true');
+      t.innerHTML = `<div><small>${ico('reloj')}Etapa ${esc(e.numero)}</small><strong>${esc(e.momento)}</strong></div>`;
+      document.body.appendChild(t);
+      setTimeout(() => t.remove(), 2500);
+    }
+
+    abrirVisor(url, pie, origen) {
+      const v = document.createElement('div');
+      v.className = 'visor'; v.setAttribute('role', 'dialog'); v.setAttribute('aria-modal', 'true'); v.setAttribute('aria-label', pie || 'Imagen ampliada');
+      v.innerHTML = `<button type="button" class="btn visor-cerrar" data-cerrar-visor>${ico('cerrar')} Cerrar</button><img src="${esc(url)}" alt="${esc(pie || 'Imagen del caso')}">${pie ? `<p>${linea(pie)}</p>` : ''}`;
+      const cerrar = () => { v.remove(); document.removeEventListener('keydown', tecla); if (origen) origen.focus(); };
+      const tecla = (ev) => { if (ev.key === 'Escape') cerrar(); };
+      v.addEventListener('click', (ev) => {
+        if (ev.target.closest('[data-cerrar-visor]') || ev.target === v) return cerrar();
+        if (ev.target.tagName === 'IMG') v.classList.toggle('zoom');
+      });
+      document.addEventListener('keydown', tecla);
+      document.body.appendChild(v);
+      v.querySelector('[data-cerrar-visor]').focus();
     }
 
     htmlFicha(pac, ultima, animar, mon) {
@@ -490,18 +629,23 @@
       const vit = mon ? mon.otros : arr(pac.vitales);
       const labs = arr(pac.labs);
       const meds = arr(pac.medicamentos);
-      const tarjetas = (lista) => `<dl class="vitales">${lista.map((x) => `<div class="vital${x.alerta ? ' alerta' : ''}${marca(x)}"><dt>${esc(x.nombre)}</dt><dd>${esc(x.valor)}<small>${esc(x.unidad || '')}</small></dd></div>`).join('')}</dl>`;
+      const tend = (x) => (this.hist ? htmlTendencia(this.hist, x.nombre) : '');
+      const tarjetas = (lista) => `<dl class="vitales">${lista.map((x) => `<div class="vital${x.alerta ? ' alerta' : ''}${marca(x)}"><dt>${esc(x.nombre)}</dt><dd>${esc(x.valor)}<small>${esc(x.unidad || '')}</small>${flecha(x)}</dd>${tend(x)}</div>`).join('')}</dl>`;
+      const pf = this.perfil;
+      const cabeza = pf
+        ? `<div class="paciente-perfil">${IL.avatar(pf.datos, pf.estado, pf.extras)}<div class="perfil-texto"><h2>${esc(pf.datos.nombre || pf.datos.resumen)}</h2>${pf.datos.nombre ? `<p>${esc(pf.datos.resumen)}</p>` : ''}<span class="estado-clinico estado-${pf.estado}">${esc(IL.ESTADOS[pf.estado])}</span></div></div>`
+        : `<h2>${mon ? 'Paciente' : 'Ficha del paciente'}</h2>`;
       const desc = pac.descripcion
         ? (mon ? `<details class="ficha-antecedentes"${(this.antecedentesAbierto ?? this.etapasVistas <= 1) ? ' open' : ''}><summary>Antecedentes y presentación</summary><p class="ficha-desc">${linea(pac.descripcion)}</p></details>`
           : `<p class="ficha-desc">${linea(pac.descripcion)}</p>`)
         : '';
       return `<aside class="ficha${mon ? ' con-monitor' : ''}" id="ficha" aria-label="Ficha del paciente"><div class="ficha-papel">
-        <div class="ficha-titulo"><h2>${mon ? 'Paciente' : 'Ficha del paciente'}</h2>
+        <div class="ficha-titulo">${cabeza}
         <button class="btn btn-chico ficha-cerrar" type="button" data-ficha="cerrar">Cerrar</button></div>
         ${mon ? '<div class="monitor-hueco"></div>' : ''}
         ${desc}
         ${vit.length ? `<h3>${mon ? 'Otros parámetros' : 'Signos vitales'}</h3>${tarjetas(vit)}` : ''}
-        ${labs.length ? `<h3>Laboratorio y estudios</h3><table class="labs"><tbody>${labs.map((x) => `<tr class="${x.alerta ? 'alerta' : ''}${marca(x)}"><td>${esc(x.nombre)}${x.ref ? `<small>${esc(x.ref)}</small>` : ''}</td><td>${esc(x.valor)} <small style="display:inline">${esc(x.unidad || '')}</small></td></tr>`).join('')}</tbody></table>` : ''}
+        ${labs.length ? `<h3>Laboratorio y estudios</h3><table class="labs"><tbody>${labs.map((x) => `<tr class="${x.alerta ? 'alerta' : ''}${marca(x)}"><td>${esc(x.nombre)}${x.ref ? `<small>${esc(x.ref)}</small>` : ''}</td><td>${esc(x.valor)} <small style="display:inline">${esc(x.unidad || '')}</small>${flecha(x)}${tend(x)}</td></tr>`).join('')}</tbody></table>` : ''}
         ${meds.length ? `<h3>Medicamentos activos</h3><ul class="meds">${meds.map((m) => `<li class="${pac.medicamentos_etapa === ultima && ultima > 0 ? 'nuevo' + (animar ? ' recien' : '') : ''}">${linea(m)}</li>`).join('')}</ul>` : ''}
       </div></aside>`;
     }
@@ -530,11 +674,26 @@
       const doms = Object.entries(cal.por_dominio || {}).sort((a, b) => ix(a[0]) - ix(b[0]));
       const daninas = [];
       arr(v.etapas).forEach((e) => arr(e.preguntas).forEach((p) => { if (p.resultado && p.resultado.danina) daninas.push({ e, p }); }));
-      h += `<section class="desempeno" id="desempeno"><h2>${this.modo === 'revision' ? 'Desempeño' : 'Tu desempeño'}</h2>
-        <div class="puntaje"><b>${num(cal.puntaje)}</b><span>de 100</span></div>
+      let contestadas = 0;
+      arr(v.etapas).forEach((e) => arr(e.preguntas).forEach((p) => { if (p.contestada) contestadas++; }));
+      const pf = this.perfil;
+      const dur = duracion(v.iniciado, v.terminado);
+      const datos = [
+        pf ? ['Paciente', pf.datos.nombre || pf.datos.resumen, ''] : null,
+        ['Etapas', String(v.total_etapas || arr(v.etapas).length), ''],
+        ['Decisiones', String(contestadas), ''],
+        ['Decisiones dañinas', String(daninas.length), daninas.length ? 'malo' : 'bueno'],
+        dur ? ['Duración', dur, ''] : null
+      ].filter(Boolean);
+      const ins = Array.isArray(v.insignias) && IL
+        ? `<p class="reporte-sub">${this.modo === 'revision' ? 'Insignias' : 'Tus insignias'}</p><div class="insignias">${Object.keys(IL.INSIGNIAS).map((k) => IL.htmlInsignia(k, v.insignias.includes(k))).join('')}</div>` : '';
+      h += `<section class="desempeno reporte" id="desempeno"><div class="reporte-cab"><div><p class="reporte-tipo">Reporte de guardia</p><h2>${this.modo === 'revision' ? 'Desempeño' : 'Tu desempeño'}</h2></div>
+        <div class="puntaje"><b>${num(cal.puntaje)}</b><span>de 100</span></div></div><div class="reporte-cuerpo">
+        <dl class="reporte-datos">${datos.map(([t, d, c]) => `<div class="${c}"><dt>${esc(t)}</dt><dd>${esc(d)}</dd></div>`).join('')}</dl>
+        ${ins}<p class="reporte-sub">Por nivel</p>
         <div class="dominios">${doms.map(([d, x]) => `<div class="dominio"><span>${esc(nombreDominio(d))}</span><span class="dominio-barra"><i style="width:${Math.max(0, Math.min(100, x.porcentaje))}%"></i></span><b>${num(x.porcentaje, 0)}%</b></div>`).join('')}</div>
         ${daninas.length ? `<div class="alertas"><h3>${daninas.length === 1 ? 'Una decisión habría dañado al paciente' : `${daninas.length} decisiones habrían dañado al paciente`}</h3><ul>${daninas.map(({ e, p }) => `<li><a href="#preg-${esc(p.id)}">Etapa ${e.numero}: ${esc(corto(p.enunciado, 90))}</a></li>`).join('')}</ul></div>` : ''}
-        ${this.htmlCalibracion(v)}</section>`;
+        ${this.htmlCalibracion(v)}</div></section>`;
       h += this.htmlReflexion(v);
       return h;
     }
@@ -642,6 +801,7 @@
         if (f) f.classList.toggle('abierta', b.dataset.ficha === 'abrir');
         return;
       }
+      if (b.dataset.ampliar) { this.abrirVisor(b.dataset.ampliar, b.dataset.pie, b); return; }
       if (b.matches('a[href^="#"]')) {
         const dest = this.el.querySelector(b.getAttribute('href'));
         if (dest) { ev.preventDefault(); dest.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
@@ -678,7 +838,9 @@
           if (!c) return this.mostrarError('preg-' + pid, 'Indica cuánta seguridad tienes antes de responder.');
           resp.valor.confianza = c;
         }
+        this.recienRespondida = pid;
         await this.accion(b, () => this.motor.responder(pid, resp.valor), 'preg-' + pid);
+        this.recienRespondida = null;
         return;
       }
       if (b.hasAttribute('data-editar-reflexion')) { this.editandoReflexion = true; this.pintar(this.vista, 'reflexion'); return; }

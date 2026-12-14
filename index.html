@@ -5,22 +5,25 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Casos clínicos interactivos · CUCS</title>
   <meta name="description" content="Casos clínicos interactivos de la Academia de Fisiopatología, CUCS, Universidad de Guadalajara.">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🩺</text></svg>">
+  <link rel="icon" type="image/png" href="logo-cucs.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,500;7..72,600&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="tema.js"></script>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <header class="barra">
-    <a class="marca" href="#/"><strong>Casos clínicos</strong><span>Academia de Fisiopatología, CUCS</span></a>
+    <a class="marca" href="#/"><span class="marca-logos"><img src="logo-udg.png" alt="Universidad de Guadalajara" width="29" height="40"><img src="logo-cucs.png" alt="CUCS" width="28" height="40"></span><span class="marca-texto"><strong>Casos clínicos</strong><span>Academia de Fisiopatología · CUCS</span></span></a>
     <nav class="barra-nav" id="nav"></nav>
+    <div class="apariencia-hueco" id="apariencia"></div>
   </header>
   <main class="contenedor" id="app"><p class="cargando">Cargando…</p></main>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
   <script src="config.js"></script>
   <script src="monitor.js"></script>
+  <script src="ilustraciones.js"></script>
   <script src="common.js"></script>
   <script src="alumno.js"></script>
 </body>

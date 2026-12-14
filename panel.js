@@ -408,6 +408,7 @@
       ${campo('Título del caso', 'titulo', { ph: 'Por ejemplo: disnea súbita en una mujer de 34 años' })}
       <div class="fila-2"><label class="campo"><span>Materia</span><input data-p="materia" list="materias" value="${esc(val('materia'))}"><datalist id="materias"><option>Fisiopatología Médica</option><option>Terapéutica Médica</option><option>Clínica Médica</option></datalist></label>
       ${campo('Tiempo estimado (minutos)', 'tiempo_min', { numero: true })}</div>
+      ${selector('Ícono de la tarjeta del caso', 'icono', Object.assign({ '': 'Automático (según el título)' }, Object.fromEntries(Object.entries((window.CCIlus || {}).ICONOS_CASO || {}).map(([k, x]) => [k, x.nombre]))))}
       ${campo('Introducción para el alumno', 'introduccion', { area: true, filas: 4, ayuda: 'Se muestra antes de la primera etapa. No adelantes el diagnóstico.' })}
       ${lineas('Objetivos de aprendizaje', 'objetivos', 'Uno por línea. Empieza con un verbo: reconocer, explicar, decidir, calcular.')}
       ${lineas('Niveles para el desglose del puntaje', 'dominios', 'Opcional. Uno por línea, por ejemplo: Transmisión sináptica. Si lo dejas vacío se usan Diagnóstico, Fisiopatología, Terapéutica y Seguimiento.')}
@@ -418,6 +419,10 @@
     return `<section class="ed-seccion"><h2>Paciente al inicio</h2>
       <p class="ayuda">Esto aparece en la ficha lateral desde la primera etapa. Lo que cambie después se agrega en cada etapa.</p>
       ${campo('Descripción breve', 'paciente.descripcion', { area: true, filas: 2, ph: 'Hombre de 68 años con diabetes tipo 2 y ERC G4' })}
+      <div class="fila-3">${campo('Nombre del paciente', 'paciente.nombre', { ph: 'Opcional, por ejemplo: Don Ramiro' })}
+        ${selector('Sexo', 'paciente.sexo', { '': 'Según la descripción', h: 'Hombre', m: 'Mujer' })}
+        ${campo('Edad (años)', 'paciente.edad', { numero: true, ph: 'Según la descripción' })}</div>
+      <p class="ayuda" style="margin-top:-6px">Con el sexo y la edad se dibuja al paciente en la ficha; su expresión cambia con la gravedad de los signos vitales.</p>
       <h3>Signos vitales</h3>${filasEditor('paciente.vitales', false)}
       <h3>Laboratorio y estudios previos</h3>${filasEditor('paciente.labs', true)}
       <h3>Medicamentos</h3>${lineas('Medicamentos activos', 'paciente.medicamentos', 'Uno por línea, con dosis y frecuencia.')}
@@ -461,6 +466,7 @@
         <button class="btn btn-chico" data-acc="etapa-duplicar" data-i="${i}">Duplicar</button>
         <button class="btn btn-chico btn-peligro" data-acc="quitar" data-path="etapas" data-i="${i}" data-confirmar="¿Eliminar la etapa ${i + 1} con todas sus preguntas?">Eliminar</button></div></div>
       <div class="fila-2">${selector('Tipo de etapa', `${P}.tipo`, TIPOS_ETAPA)}${campo('Título', `${P}.titulo`, { ph: 'Por ejemplo: laboratorios de ingreso' })}</div>
+      ${campo('Momento y lugar', `${P}.momento`, { ph: 'Por ejemplo: Urgencias · 08:40, o bien: Día 3 · Hospitalización', ayuda: 'Opcional. Aparece arriba del título y como transición breve cuando el alumno llega a esta etapa.' })}
       ${campo('Texto de la etapa', `${P}.texto`, { area: true, filas: 8, ayuda: 'Deja una línea en blanco entre párrafos. **Dos asteriscos** para negritas; líneas que empiecen con guion forman una lista.' })}
 
       <h3>Imágenes</h3>
@@ -561,6 +567,7 @@
       ${cuerpo}
       <h3 style="font-size:.98rem">Para recordar</h3>
       ${campo('Explicación general', `${P}.explicacion`, { area: true, filas: 3, ayuda: 'La ven todos al responder, acierten o no.' })}
+      ${campo('Perla clínica', `${P}.perla`, { area: true, filas: 2, ayuda: 'Opcional. Una sola idea para recordar; aparece en un recuadro dorado después de responder. Puedes usar **negritas**.' })}
       ${campo('Referencia', `${P}.referencia`)}
     </div>`;
   }
